@@ -8,7 +8,7 @@ export async function GET() {
   }
   if (sesion.estado === "sin_acceso") {
     return NextResponse.json(
-      { error: "Tu cuenta no tiene acceso activo a Centinela. Escríbele a la Administradora." },
+      { error: "Tu cuenta no tiene acceso activo a la plataforma. Escríbele a la Administradora." },
       { status: 403 }
     );
   }

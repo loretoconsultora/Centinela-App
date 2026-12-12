@@ -16,7 +16,7 @@ export async function GET() {
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase
     .from("profiles")
-    .select("email, nombre, nucleo, roles, activo, debe_cambiar_password")
+    .select("email, nombre, nucleo, roles, apps, activo, debe_cambiar_password")
     .order("nombre", { ascending: true });
 
   if (error) {

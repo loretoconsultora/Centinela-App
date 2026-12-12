@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { obtenerSesion } from "@/lib/sesion";
+import { puedeUsarApp } from "@/lib/acceso";
+import { respuestaSinApp } from "@/lib/acceso-servidor";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { esRol } from "@/lib/roles";
 
@@ -13,6 +15,7 @@ async function contexto(request: NextRequest, id: string, vistaPedida: unknown) 
   if (sesion.estado === "sin_acceso") {
     return { error: NextResponse.json({ error: "Tu cuenta no tiene acceso activo." }, { status: 403 }) };
   }
+  if (!puedeUsarApp(sesion.perfil, "centinela")) return { error: respuestaSinApp("centinela") };
   if (!esRol(vistaPedida) || !sesion.perfil.roles.includes(vistaPedida)) {
     return { error: NextResponse.json({ error: "No tienes ese rol." }, { status: 403 }) };
   }

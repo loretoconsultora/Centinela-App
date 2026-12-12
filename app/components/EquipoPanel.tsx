@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ROL_LABEL, type PerfilEquipo } from "@/lib/roles";
+import { appPorId, esApp } from "@/lib/apps";
 
 // Vista de Administradora: quién tiene acceso y con qué rol.
 // Por ahora es de solo lectura; las altas y cambios se hacen en Supabase.
@@ -24,7 +25,7 @@ export function EquipoPanel() {
       <div className="mb-4">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">Equipo y accesos</h2>
         <p className="text-sm text-foreground-muted mt-0.5">
-          Personas con acceso a Centinela y el rol de cada una.
+          Personas con acceso a la plataforma, el rol de cada una y las aplicaciones que tiene habilitadas.
         </p>
       </div>
 
@@ -39,6 +40,7 @@ export function EquipoPanel() {
                 <th className="px-2 py-2 font-medium">Nombre</th>
                 <th className="px-2 py-2 font-medium">Correo</th>
                 <th className="px-2 py-2 font-medium">Roles</th>
+                <th className="px-2 py-2 font-medium">Aplicaciones</th>
                 <th className="px-2 py-2 font-medium">Estado</th>
               </tr>
             </thead>
@@ -57,6 +59,22 @@ export function EquipoPanel() {
                           {ROL_LABEL[r]}
                         </span>
                       ))}
+                    </div>
+                  </td>
+                  <td className="px-2 py-2.5">
+                    <div className="flex flex-wrap gap-1">
+                      {(p.apps ?? []).filter(esApp).length === 0 ? (
+                        <span className="text-xs text-foreground-muted">—</span>
+                      ) : (
+                        (p.apps ?? []).filter(esApp).map((a) => (
+                          <span
+                            key={a}
+                            className="rounded-full bg-surface border border-border px-2 py-0.5 text-xs text-foreground"
+                          >
+                            {appPorId(a).nombre}
+                          </span>
+                        ))
+                      )}
                     </div>
                   </td>
                   <td className="px-2 py-2.5 text-xs">

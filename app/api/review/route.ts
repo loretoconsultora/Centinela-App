@@ -10,6 +10,8 @@ import {
 import { armarReporteGuardado, reporteParaVista } from "@/lib/reporte-api";
 import { guardarDocumento, resolverAutor } from "@/lib/guardar-documento";
 import { obtenerSesion } from "@/lib/sesion";
+import { puedeUsarApp } from "@/lib/acceso";
+import { respuestaSinApp } from "@/lib/acceso-servidor";
 
 export const maxDuration = 300;
 
@@ -21,6 +23,7 @@ export async function POST(request: NextRequest) {
   if (sesion.estado === "sin_acceso") {
     return NextResponse.json({ error: "Tu cuenta no tiene acceso activo." }, { status: 403 });
   }
+  if (!puedeUsarApp(sesion.perfil, "centinela")) return respuestaSinApp("centinela");
   if (sesion.perfil.debe_cambiar_password) {
     return NextResponse.json(
       { error: "Primero debes cambiar tu contraseña inicial." },

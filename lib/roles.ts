@@ -3,6 +3,8 @@
 // las vistas de cada uno; los permisos reales se verifican siempre en el
 // servidor, nunca por lo que diga el navegador.
 
+import type { AppId } from "./apps";
+
 export type Rol = "administradora" | "revisora_nucleo" | "autora";
 
 export const ROLES: Rol[] = ["autora", "revisora_nucleo", "administradora"];
@@ -22,6 +24,7 @@ export interface PerfilPublico {
   nombre: string | null;
   nucleo: string | null;
   roles: Rol[];
+  apps: AppId[];
   debe_cambiar_password: boolean;
 }
 

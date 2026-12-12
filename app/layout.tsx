@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Centinela - App de Revisión Interna",
+  title: "Plataforma de trabajo · Venezuela, Tierra de Gracia",
   description:
-    "Centinela — herramienta de revisión de alineación curricular para Venezuela Tierra de Gracia.",
+    "Plataforma de trabajo del proyecto Venezuela, Tierra de Gracia: Centinela, metodología de consenso y diálogo y los sistemas de VTG.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

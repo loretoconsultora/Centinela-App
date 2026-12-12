@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { obtenerSesion } from "@/lib/sesion";
+import { puedeUsarApp } from "@/lib/acceso";
+import { respuestaSinApp } from "@/lib/acceso-servidor";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 
 // Autoras disponibles para subir un documento a su nombre. Solo para quien
@@ -15,6 +17,7 @@ export async function GET() {
   ) {
     return NextResponse.json({ error: "Sin permiso." }, { status: 403 });
   }
+  if (!puedeUsarApp(sesion.perfil, "centinela")) return respuestaSinApp("centinela");
 
   const admin = crearClienteAdmin();
   const { data, error } = await admin
