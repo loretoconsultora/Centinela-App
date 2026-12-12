@@ -1,34 +1,45 @@
 -- =====================================================================
 -- Plataforma VTG — 04_plataforma_apps.sql
--- Acceso por aplicación. Agrega la lista de aplicaciones habilitadas por
+-- Acceso por aplicación: agrega la lista de aplicaciones habilitadas por
 -- persona (profiles.apps) y por invitación (invitaciones.apps).
 --
--- Es ADITIVA: no borra ni renombra nada, y se puede correr más de una vez
--- sin romper. Pégala completa en Supabase → SQL Editor → New query → Run.
+-- Reglas de acceso:
+--   * Administradora: ve todas las aplicaciones (lo decide la app, no esta tabla).
+--   * Revisora de núcleo: Centinela, Consenso y Diálogo, y Sistemas.
+--   * Autora (docentes y profesionales): solo Centinela.
+-- Después, la administradora puede cambiar las aplicaciones de cada persona
+-- desde "Equipo y accesos" en Centinela.
 --
--- Aplicaciones válidas hoy (ids): centinela, consenso_dialogo, sistemas.
--- La validación de los ids vive en la app (lib/apps.ts), no en un check,
--- para que agregar una aplicación nueva no requiera otra migración.
+-- Es ADITIVA: no borra ni renombra nada y se puede correr más de una vez.
+-- Pégala completa en Supabase → SQL Editor → New query → Run.
+-- Ids de aplicaciones: centinela, consenso_dialogo, sistemas.
 -- =====================================================================
 
--- 1) Columna de aplicaciones en perfiles. Por defecto, ninguna.
+-- 1) Aplicaciones habilitadas por persona. Por defecto, ninguna.
 alter table public.profiles
   add column if not exists apps text[] not null default '{}';
 
--- 2) Columna de aplicaciones en invitaciones. Por defecto, Centinela, que
---    es lo que tenía cualquier persona invitada hasta ahora.
+-- 2) Aplicaciones de cada invitación. Por defecto, Centinela.
 alter table public.invitaciones
   add column if not exists apps text[] not null default '{centinela}';
 
--- 3) Las personas que ya tienen acceso a Centinela (con algún rol) lo
---    conservan. Solo toca perfiles que aún no tienen la app.
+-- 3) Quienes ya tienen algún rol conservan Centinela; las revisoras de
+--    núcleo reciben además Consenso y Diálogo y Sistemas.
 update public.profiles
-   set apps = array_append(apps, 'centinela')
- where roles <> '{}'
-   and not ('centinela' = any (apps));
+   set apps = (
+         select coalesce(array_agg(distinct a order by a), '{}')
+         from unnest(
+           apps
+           || array['centinela']
+           || case when 'revisora_nucleo' = any (roles)
+                   then array['consenso_dialogo', 'sistemas']
+                   else '{}'::text[] end
+         ) as a
+       )
+ where roles <> '{}';
 
--- 4) El trigger que arma el perfil al crearse un usuario ahora copia
---    también las aplicaciones de la invitación.
+-- 4) Al crearse un usuario, el perfil nace con las aplicaciones de su
+--    invitación (más las de núcleo si es revisora de núcleo).
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -37,14 +48,23 @@ set search_path = ''
 as $$
 declare
   inv public.invitaciones%rowtype;
+  apps_perfil text[];
 begin
   select * into inv
   from public.invitaciones
   where lower(email) = lower(new.email);
 
   if found then
+    select coalesce(array_agg(distinct a order by a), '{}') into apps_perfil
+    from unnest(
+      inv.apps
+      || case when 'revisora_nucleo' = any (inv.roles)
+              then array['consenso_dialogo', 'sistemas']
+              else '{}'::text[] end
+    ) as a;
+
     insert into public.profiles (id, email, nombre, nucleo, roles, apps, activo)
-    values (new.id, lower(new.email), inv.nombre, inv.nucleo, inv.roles, inv.apps, true);
+    values (new.id, lower(new.email), inv.nombre, inv.nucleo, inv.roles, apps_perfil, true);
   else
     insert into public.profiles (id, email, roles, apps, activo)
     values (new.id, lower(new.email), '{}', '{}', false);
@@ -53,19 +73,3 @@ begin
   return new;
 end;
 $$;
-
--- ---------------------------------------------------------------------
--- Cómo dar o quitar acceso a una aplicación (ejemplos, correr aparte):
---
---   -- Dar acceso al módulo de consenso y diálogo y a Sistemas:
---   update public.profiles
---      set apps = array['centinela', 'consenso_dialogo', 'sistemas']
---    where email = 'persona@correo.com';
---
---   -- Una persona que solo usará consenso y diálogo (sin Centinela):
---   update public.profiles
---      set apps = array['consenso_dialogo']
---    where email = 'persona@correo.com';
---
--- Las administradoras ven todas las aplicaciones sin necesidad de listarlas.
--- ---------------------------------------------------------------------
