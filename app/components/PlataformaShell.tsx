@@ -115,7 +115,8 @@ export function PlataformaShell({ app, children }: Props) {
                 Accesos
               </Link>
             )}
-            {puedeUsarApp(perfil, "centinela") && perfil.roles.length > 0 && (
+            {((puedeUsarApp(perfil, "centinela") && perfil.roles.length > 0) ||
+              puedeUsarApp(perfil, "consenso_dialogo")) && (
               <NotificacionesBell onAbrir={() => router.push("/centinela")} />
             )}
             <span className="text-sm text-foreground-muted hidden sm:inline">

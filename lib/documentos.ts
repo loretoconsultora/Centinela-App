@@ -36,8 +36,10 @@ export const UMBRAL_BLOQUEADOS = 3;
 export interface NotificacionItem {
   id: string;
   documento_id: string | null;
+  /** Solo para avisos de Consenso y Diálogo. */
+  corrida_id?: string | null;
   vista: "autora" | "revisora_nucleo";
-  tipo: "bloqueado" | "aprobado_con_observaciones" | "comentario" | "alerta_bloqueados";
+  tipo: "bloqueado" | "aprobado_con_observaciones" | "comentario" | "alerta_bloqueados" | "consenso_completada";
   mensaje: string;
   leida: boolean;
   created_at: string;

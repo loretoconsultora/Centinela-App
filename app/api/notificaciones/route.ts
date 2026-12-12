@@ -13,12 +13,16 @@ export async function GET() {
   }
 
   const admin = crearClienteAdmin();
-  const { data, error } = await admin
-    .from("notificaciones")
-    .select("id, documento_id, vista, tipo, mensaje, leida, created_at")
-    .eq("usuario_id", sesion.user.id)
-    .order("created_at", { ascending: false })
-    .limit(30);
+  const consulta = (columnas: string) =>
+    admin
+      .from("notificaciones")
+      .select(columnas)
+      .eq("usuario_id", sesion.user.id)
+      .order("created_at", { ascending: false })
+      .limit(30);
+  let { data, error } = await consulta("id, documento_id, corrida_id, vista, tipo, mensaje, leida, created_at");
+  // Sin el SQL 08 todavía no existe corrida_id: se leen los avisos de siempre.
+  if (error) ({ data, error } = await consulta("id, documento_id, vista, tipo, mensaje, leida, created_at"));
   if (error) {
     // Sin tabla (SQL 02 pendiente) la campanita queda vacía, sin romper la app.
     return NextResponse.json({ items: [], sinLeer: 0 });

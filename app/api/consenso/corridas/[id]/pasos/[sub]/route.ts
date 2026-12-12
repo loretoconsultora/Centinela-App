@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sesionConsenso, UUID_RE } from "@/lib/consenso/acceso";
-import { marcarSiguientesDesactualizados } from "@/lib/consenso/datos";
+import { avisarCorridaCompletada } from "@/lib/consenso/avisos";
+import { cargarCorrida, marcarSiguientesDesactualizados } from "@/lib/consenso/datos";
 import { PASOS_POR_ID, esSubpaso } from "@/lib/consenso/pasos";
 import { leerRevision, pendientesDeRevision } from "@/lib/consenso/revision";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
@@ -108,5 +109,10 @@ export async function PATCH(
   const { error } = await admin.from("consenso_pasos").update(cambios).eq("id", paso.id);
   if (error) return NextResponse.json({ error: "No se pudo guardar el cambio." }, { status: 500 });
   if (invalidarSiguientes) await marcarSiguientesDesactualizados(admin, id, sub);
+  // Conclusión final aprobada por primera vez (o de nuevo tras reabrirla): la corrida queda completa.
+  if (sub === "9A" && cambios.estado === "aprobado" && !(paso.estado === "aprobado" && !paso.desactualizado)) {
+    const base = await cargarCorrida(admin, id);
+    if (base) await avisarCorridaCompletada(admin, base.corrida, ctx.sesion.user.id);
+  }
   return NextResponse.json({ ok: true });
 }

@@ -1,15 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { hace, type NotificacionItem } from "@/lib/documentos";
 
 // Campanita de la barra superior. Consulta cada rato si hay avisos nuevos
-// (documentos bloqueados u aprobados con observaciones).
+// (documentos bloqueados u aprobados con observaciones, corridas completadas).
 export function NotificacionesBell({
   onAbrir,
 }: {
   onAbrir: (n: NotificacionItem) => void;
 }) {
+  const router = useRouter();
   const [items, setItems] = useState<NotificacionItem[]>([]);
   const [sinLeer, setSinLeer] = useState(0);
   const [abierto, setAbierto] = useState(false);
@@ -65,6 +67,11 @@ export function NotificacionesBell({
   function abrir(n: NotificacionItem) {
     setAbierto(false);
     if (!n.leida) marcar(n.id);
+    // Aviso de una corrida completada: se abre la conclusión en Consenso y Diálogo.
+    if (n.tipo === "consenso_completada") {
+      router.push(n.corrida_id ? `/consenso-dialogo/${n.corrida_id}` : "/consenso-dialogo");
+      return;
+    }
     onAbrir(n);
   }
 
@@ -107,7 +114,7 @@ export function NotificacionesBell({
             {items.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-foreground-muted">
                 No hay avisos por ahora. Aquí aparecerán los documentos bloqueados o con
-                observaciones.
+                observaciones y las corridas que se completen.
               </p>
             ) : (
               items.map((n) => (
@@ -122,7 +129,9 @@ export function NotificacionesBell({
                     className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
                       n.tipo === "bloqueado" || n.tipo === "alerta_bloqueados"
                         ? "bg-rojo"
-                        : n.tipo === "comentario"
+                        : n.tipo === "consenso_completada"
+                          ? "bg-verde"
+                          : n.tipo === "comentario"
                           ? "bg-ve-azul"
                           : "bg-amarillo"
                     }`}
