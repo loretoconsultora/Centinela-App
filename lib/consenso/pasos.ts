@@ -1,15 +1,17 @@
 // Definición de los pasos y reglas del módulo de consenso y diálogo. Es lógica
 // pura (sin base de datos ni red) para poder probarla con datos de ejemplo.
-// Etapa 2: pasos 1 a 5. Los pasos 6 a 9 entran en la etapa 3.
+// Pasos 1 a 5: preparación. Paso 6: reunión (se cargan transcripción y notas, no hay
+// subpaso). Pasos 7 a 9: prellenado, revisión humana y redacción final.
 
 import {
   CASO_ESPECIAL_CULTURA_ESCOLAR,
   PROMPTS,
   REGLAS_FIJAS,
 } from "./prompts";
+import { filasValidadas, leerRevision, restoDelPaso7, revisionAMarkdown } from "./revision";
 import type { ContextoCorrida, Dimension, EstadoPaso, TipoInsumo } from "./tipos";
 
-export type Subpaso = "1A" | "1B" | "2" | "3" | "4" | "5";
+export type Subpaso = "1A" | "1B" | "2" | "3" | "4" | "5" | "7" | "8" | "9A" | "9B";
 
 export interface PasoDef {
   subpaso: Subpaso;
@@ -25,16 +27,27 @@ export interface PasoDef {
   colapsado?: boolean;
   /** Sin revisión humana: al terminar bien, el paso queda «Completado» solo. */
   autoAprobar?: boolean;
+  /** No usa IA: lo arma el sistema y lo completa una persona (paso 8). */
+  sinIA?: boolean;
 }
 
+const TRAS_1A: Subpaso[] = ["2", "3", "4", "5", "7", "8", "9A", "9B"];
+
 export const PASOS: PasoDef[] = [
-  { subpaso: "1A", numero: 1, titulo: "Lista de tópicos", requiere: [], insumos: ["debate"], siguientes: ["2", "3", "4", "5"] },
+  { subpaso: "1A", numero: 1, titulo: "Lista de tópicos", requiere: [], insumos: ["debate"], siguientes: TRAS_1A },
   { subpaso: "1B", numero: 1, titulo: "Verificación contra la planeación macro", requiere: ["1A"], insumos: ["planeacion_macro"], siguientes: [] },
-  { subpaso: "2", numero: 2, titulo: "Ordenar por tópico", requiere: ["1A"], insumos: ["debate"], siguientes: ["3", "4", "5"], colapsado: true, autoAprobar: true },
-  { subpaso: "3", numero: 3, titulo: "Priorizar", requiere: ["2"], insumos: [], siguientes: ["4", "5"], colapsado: true, autoAprobar: true },
-  { subpaso: "4", numero: 4, titulo: "Coincidencias y contrastes", requiere: ["3"], insumos: [], siguientes: ["5"] },
-  { subpaso: "5", numero: 5, titulo: "Preguntas orientadoras", requiere: ["4"], insumos: [], siguientes: [] },
+  { subpaso: "2", numero: 2, titulo: "Ordenar por tópico", requiere: ["1A"], insumos: ["debate"], siguientes: TRAS_1A.slice(1), colapsado: true, autoAprobar: true },
+  { subpaso: "3", numero: 3, titulo: "Priorizar", requiere: ["2"], insumos: [], siguientes: TRAS_1A.slice(2), colapsado: true, autoAprobar: true },
+  { subpaso: "4", numero: 4, titulo: "Coincidencias y contrastes", requiere: ["3"], insumos: [], siguientes: TRAS_1A.slice(3) },
+  { subpaso: "5", numero: 5, titulo: "Preguntas orientadoras", requiere: ["4"], insumos: [], siguientes: TRAS_1A.slice(4) },
+  { subpaso: "7", numero: 7, titulo: "Prellenado con la reunión", requiere: ["5"], insumos: ["transcripcion"], siguientes: ["8", "9A", "9B"] },
+  { subpaso: "8", numero: 8, titulo: "Revisión humana", requiere: ["7"], insumos: [], siguientes: ["9A", "9B"], sinIA: true },
+  { subpaso: "9A", numero: 9, titulo: "Redacción final", requiere: ["8"], insumos: [], siguientes: ["9B"] },
+  { subpaso: "9B", numero: 9, titulo: "Anexo de pendientes", requiere: ["9A"], insumos: [], siguientes: [] },
 ];
+
+/** Pasos que cuentan para el avance de una corrida (1B y 9B son opcionales). */
+export const PASOS_CONTADOS: Subpaso[] = PASOS.filter((p) => p.subpaso !== "1B" && p.subpaso !== "9B").map((p) => p.subpaso);
 
 export const PASOS_POR_ID = Object.fromEntries(PASOS.map((p) => [p.subpaso, p])) as Record<Subpaso, PasoDef>;
 
@@ -48,6 +61,11 @@ export const PESTANAS: { numero: number; titulo: string; pasos: Subpaso[] }[] = 
   { numero: 3, titulo: "Priorizado", pasos: ["3"] },
   { numero: 4, titulo: "Coincidencias", pasos: ["4"] },
   { numero: 5, titulo: "Preguntas", pasos: ["5"] },
+  // El paso 6 es la reunión: no corre IA, solo se cargan la transcripción y las notas.
+  { numero: 6, titulo: "Reunión", pasos: [] },
+  { numero: 7, titulo: "Prellenado", pasos: ["7"] },
+  { numero: 8, titulo: "Revisión", pasos: ["8"] },
+  { numero: 9, titulo: "Final", pasos: ["9A", "9B"] },
 ];
 
 export interface EstadoDePaso {
@@ -120,6 +138,8 @@ export interface MaterialPaso {
   insumos: { tipo: TipoInsumo; nombre: string; texto: string }[];
   /** Resultados vigentes de pasos anteriores, por subpaso. */
   resultados: Partial<Record<Subpaso, string>>;
+  /** Notas manuales escritas en la plataforma (pasos 4 y 5). */
+  notas?: Partial<Record<Subpaso, string>>;
 }
 
 function insumosDe(material: MaterialPaso, tipo: TipoInsumo): string {
@@ -158,6 +178,46 @@ export function construirMensaje(subpaso: Subpaso, material: MaterialPaso): stri
       return `TABLAS DEL PASO 3 (con nivel):\n\n${r["3"] ?? ""}\n\n---\n\n${PROMPTS["4"]}`;
     case "5":
       return `COINCIDENCIAS Y CONTRASTES (paso 4):\n\n${r["4"] ?? ""}\n\n---\n\n${PROMPTS["5"]}`;
+    case "7": {
+      const notasApp = [
+        material.notas?.["4"]?.trim() ? `Notas de la reunión sobre las coincidencias (paso 4):\n${material.notas["4"]}` : "",
+        material.notas?.["5"]?.trim() ? `Notas de la reunión sobre las preguntas (paso 5):\n${material.notas["5"]}` : "",
+      ].filter(Boolean);
+      const notasDoc = insumosDe(material, "notas_manuales");
+      const notas = [...notasApp, notasDoc].filter(Boolean).join("\n\n");
+      return [
+        `PREGUNTAS ORIENTADORAS (paso 5, aprobadas):\n\n${r["5"] ?? ""}`,
+        `TRANSCRIPCIÓN DE LA REUNIÓN ${insumosDe(material, "transcripcion")}`,
+        `NOTAS MANUALES:\n\n${notas || "No se cargaron notas manuales."}`,
+        "---",
+        PROMPTS["7"],
+      ].join("\n\n");
+    }
+    case "8":
+      return ""; // el paso 8 no usa IA
+    case "9A": {
+      const rev = leerRevision(r["8"]);
+      const validadas = rev ? revisionAMarkdown({ ...rev, filas: filasValidadas(rev) }, "todas") : "";
+      return [
+        `TABLA DE REVISIÓN (paso 8, solo las filas con check ✔ o ✎):\n\n${validadas}`,
+        `TABLAS ORGANIZADAS (pasos 2 y 3: idea, autor, sustento, cita y nivel):\n\n${r["3"] ?? r["2"] ?? ""}`,
+        `COINCIDENCIAS Y CONTRASTES (paso 4):\n\n${r["4"] ?? ""}`,
+        "---",
+        PROMPTS["9A"],
+      ].join("\n\n");
+    }
+    case "9B": {
+      const rev = leerRevision(r["8"]);
+      const completa = rev ? revisionAMarkdown(rev, "todas") : "";
+      const fuera = restoDelPaso7(r["7"] ?? "");
+      return [
+        `VERSIÓN REDACTADA (paso 9A):\n\n${r["9A"] ?? ""}`,
+        `TABLA DE REVISIÓN (paso 8, todas las filas):\n\n${completa}`,
+        `LO DICHO EN LA REUNIÓN QUE NO CORRESPONDE A NINGUNA PREGUNTA (del paso 7):\n\n${fuera || "Nada registrado."}`,
+        "---",
+        PROMPTS["9B"],
+      ].join("\n\n");
+    }
   }
 }
 

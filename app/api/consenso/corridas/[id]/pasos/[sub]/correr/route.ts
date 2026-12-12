@@ -16,6 +16,7 @@ import {
   type EstadoDePaso,
   type Subpaso,
 } from "@/lib/consenso/pasos";
+import { filasValidadas, leerRevision } from "@/lib/consenso/revision";
 import type { TipoInsumo } from "@/lib/consenso/tipos";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 
@@ -48,6 +49,12 @@ export async function POST(
   const { id, sub } = await params;
   if (!UUID_RE.test(id) || !esSubpaso(sub)) {
     return NextResponse.json({ error: "Paso no encontrado." }, { status: 404 });
+  }
+  if (sub === "8") {
+    return NextResponse.json(
+      { error: "El paso 8 no usa IA: usa «Generar tabla de revisión» y complétala." },
+      { status: 400 }
+    );
   }
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
@@ -102,7 +109,20 @@ export async function POST(
   }
 
   const resultados: Partial<Record<Subpaso, string>> = {};
-  for (const p of pasos ?? []) if (p.resultado) resultados[p.subpaso as Subpaso] = p.resultado;
+  const notas: Partial<Record<Subpaso, string>> = {};
+  for (const p of pasos ?? []) {
+    if (p.resultado) resultados[p.subpaso as Subpaso] = p.resultado;
+    if (p.notas) notas[p.subpaso as Subpaso] = p.notas;
+  }
+  if (sub === "9A") {
+    const rev = leerRevision(resultados["8"]);
+    if (!rev || filasValidadas(rev).length === 0) {
+      return NextResponse.json(
+        { error: "La revisión del paso 8 no tiene ninguna fila validada (✔ o ✎). No hay decisiones que redactar." },
+        { status: 409 }
+      );
+    }
+  }
   const sistema = construirSistema({
     titulo: corrida.titulo,
     responsable: corrida.responsable_nombre,
@@ -113,6 +133,7 @@ export async function POST(
   const mensaje = construirMensaje(sub as Subpaso, {
     insumos: (insumos ?? []).map((i) => ({ tipo: i.tipo as TipoInsumo, nombre: i.nombre, texto: i.texto_extraido })),
     resultados,
+    notas,
   });
 
   // Marca el paso como «corriendo» (conservando lo anterior por si falla).

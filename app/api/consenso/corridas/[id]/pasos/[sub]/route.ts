@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sesionConsenso, UUID_RE } from "@/lib/consenso/acceso";
 import { marcarSiguientesDesactualizados } from "@/lib/consenso/datos";
 import { PASOS_POR_ID, esSubpaso } from "@/lib/consenso/pasos";
+import { leerRevision, pendientesDeRevision } from "@/lib/consenso/revision";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 
 // Edita el resultado o las notas de un paso, lo aprueba o lo reabre.
@@ -48,6 +49,10 @@ export async function PATCH(
     if (nuevo.trim().length === 0) {
       return NextResponse.json({ error: "El resultado no puede quedar vacío." }, { status: 400 });
     }
+    // El paso 8 se guarda como JSON de la tabla de revisión: se valida la forma.
+    if (sub === "8" && !leerRevision(nuevo)) {
+      return NextResponse.json({ error: "La tabla de revisión no tiene un formato válido." }, { status: 400 });
+    }
     if (nuevo !== paso.resultado) {
       cambios.resultado = nuevo;
       cambios.truncado = false; // quien edita a mano se hace cargo del contenido
@@ -59,6 +64,16 @@ export async function PATCH(
   if (b.accion === "aprobar") {
     const resultadoFinal = (cambios.resultado as string | undefined) ?? paso.resultado;
     if (!resultadoFinal) return NextResponse.json({ error: "No hay resultado que aprobar." }, { status: 400 });
+    if (sub === "8") {
+      const rev = leerRevision(resultadoFinal);
+      const faltas = rev ? pendientesDeRevision(rev) : ["La tabla de revisión no es válida."];
+      if (faltas.length > 0) {
+        return NextResponse.json(
+          { error: `Falta completar la revisión. ${faltas.slice(0, 3).join(" ")}${faltas.length > 3 ? ` (y ${faltas.length - 3} más)` : ""}` },
+          { status: 400 }
+        );
+      }
+    }
     if ((cambios.truncado ?? paso.truncado) === true) {
       return NextResponse.json(
         { error: "El resultado se cortó por longitud. Vuelve a correr el paso o complétalo a mano antes de aprobar." },

@@ -3,6 +3,7 @@
 import { Markdown } from "@/app/components/Markdown";
 import { ListaInsumos } from "@/app/consenso-dialogo/ListaInsumos";
 import { PASOS, PASOS_POR_ID } from "@/lib/consenso/pasos";
+import { textoVisibleDePaso8 } from "@/lib/consenso/revision";
 import type { CorridaDetalle } from "@/lib/consenso/tipos";
 
 // Vista de lectura de toda la corrida, en orden: documentos de origen y el
@@ -65,7 +66,9 @@ export function CorridaCompleta({ detalle }: { detalle: CorridaDetalle }) {
                   </div>
                 </details>
               ) : (
-                <Markdown texto={paso.resultado} />
+                <div className="overflow-x-auto">
+                  <Markdown texto={def.subpaso === "8" ? textoVisibleDePaso8(paso.resultado) : paso.resultado} />
+                </div>
               )
             ) : (
               <p className="text-sm text-foreground-muted">Este paso todavía no se ha corrido.</p>

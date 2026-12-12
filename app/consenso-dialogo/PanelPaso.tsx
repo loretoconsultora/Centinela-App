@@ -143,6 +143,8 @@ export function PanelPaso({
   }
 
   const tieneResultado = !!paso?.resultado;
+  const esFinal = subpaso === "9A" || subpaso === "9B";
+  const aprobado = paso?.estado === "aprobado" && !paso.desactualizado;
   const mostrarNotas = subpaso === "4" || subpaso === "5";
 
   const resultado = tieneResultado ? (
@@ -270,7 +272,28 @@ export function PanelPaso({
         </div>
       )}
       {puedeCoordinar && !disp.puede && !corriendo && (
-        <p className="text-xs text-foreground-muted">{disp.motivo}</p>
+        <p className="text-xs text-foreground-muted">
+          {disp.motivo}
+          {subpaso === "7" && !detalle.insumos.some((i) => i.tipo === "transcripcion")
+            ? " Se carga en la pestaña 6 · Reunión."
+            : ""}
+        </p>
+      )}
+      {esFinal && tieneResultado && puedeCoordinar && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-foreground-muted">
+            {aprobado ? "Descargar:" : "Descargar borrador (sin aprobar):"}
+          </span>
+          {(["docx", "pdf"] as const).map((f) => (
+            <a
+              key={f}
+              href={`/api/consenso/corridas/${corridaId}/descargar?parte=${subpaso === "9B" ? "anexo" : "conclusion"}&formato=${f}`}
+              className={`${BOTON} border border-border text-foreground`}
+            >
+              {f === "docx" ? "Word (.docx)" : "PDF"}
+            </a>
+          ))}
+        </div>
       )}
 
       {corriendo && (
@@ -295,6 +318,18 @@ export function PanelPaso({
         ) : (
           resultado
         ))}
+
+      {subpaso === "9A" && tieneResultado && !corriendo && (
+        <p className="border-t border-border pt-3 text-sm text-foreground-muted">
+          Firma: <span className="font-medium text-foreground">{detalle.corrida.responsable_nombre}</span>{" "}
+          (responsable de la dimensión)
+        </p>
+      )}
+      {subpaso === "9A" && aprobado && (
+        <p className="text-xs text-verde">
+          ✔ Conclusión final aprobada: la corrida queda «Completada» y la pueden ver docentes y profesionales.
+        </p>
+      )}
 
       {mostrarNotas && tieneResultado && (
         <div className="flex flex-col gap-2 border-t border-border pt-4">

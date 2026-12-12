@@ -337,13 +337,35 @@ export async function extraerDeLink(enlace: string): Promise<ExtraccionResultado
   return extraerPorContenido(descarga, !!idArchivo);
 }
 
-export function tipoPorNombre(nombreArchivo: string): "pdf" | "docx" | "doc" | "hoja" | "texto" | "desconocido" {
+/**
+ * Subtítulos de Zoom/Meet (.vtt, .srt): deja «[hora] texto» por intervención,
+ * sin encabezados, números de bloque ni milisegundos.
+ */
+export function limpiarSubtitulos(crudo: string): string {
+  const salida: string[] = [];
+  let hora = "";
+  for (const linea of crudo.replace(/\r/g, "").split("\n")) {
+    const l = linea.trim();
+    if (!l || /^WEBVTT/i.test(l) || /^NOTE\b/.test(l) || /^\d+$/.test(l)) continue;
+    const t = l.match(/^(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,]\d{1,3}\s*-->/);
+    if (t) {
+      hora = `${(t[1] ?? "00").padStart(2, "0")}:${t[2]}:${t[3]}`;
+      continue;
+    }
+    salida.push(hora ? `[${hora}] ${l}` : l);
+    hora = "";
+  }
+  return salida.join("\n");
+}
+
+export function tipoPorNombre(nombreArchivo: string): "pdf" | "docx" | "doc" | "hoja" | "texto" | "subtitulos" | "desconocido" {
   const ext = nombreArchivo.toLowerCase().split(".").pop() ?? "";
   if (ext === "pdf") return "pdf";
   if (ext === "docx") return "docx";
   if (ext === "doc") return "doc";
   if (["xlsx", "xls", "csv"].includes(ext)) return "hoja";
   if (["txt", "md"].includes(ext)) return "texto";
+  if (["vtt", "srt"].includes(ext)) return "subtitulos";
   return "desconocido";
 }
 
@@ -361,6 +383,8 @@ export async function extraerDeArchivo(
       return extraerDeHojaDeCalculo(buffer);
     case "texto":
       return extraerDeTexto(buffer.toString("utf-8"));
+    case "subtitulos":
+      return extraerDeTexto(limpiarSubtitulos(buffer.toString("utf-8")));
     case "doc":
       throw new Error(
         "Los archivos .doc (Word 97-2003) no se pueden leer automáticamente aquí. Por favor convierte el documento a .docx o PDF, o pega el texto directamente."

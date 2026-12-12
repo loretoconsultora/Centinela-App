@@ -3,7 +3,7 @@
 Una sola plataforma, con un solo acceso (Supabase Auth) y un home de aplicaciones (`lib/apps.ts`):
 
 - **Centinela** (`/centinela`): revisión de alineación curricular, descrita abajo.
-- **Metodología Transversal, Consenso y Diálogo** (`/consenso-dialogo`): corre por dimensión el proceso de 9 pasos que convierte el debate del equipo en una decisión redactada. Etapa actual: pasos 1 a 5 (corridas, insumos por link de Drive o archivo, compuertas con aprobación, pestañas, notas manuales). Los prompts exactos viven en `lib/consenso/prompts.ts`.
+- **Metodología Transversal, Consenso y Diálogo** (`/consenso-dialogo`): corre por dimensión el proceso de 9 pasos que convierte el debate del equipo en una decisión redactada. Pasos 1 a 5 (corridas, insumos por link de Drive o archivo, compuertas con aprobación, notas manuales), paso 6 (transcripción y notas de la reunión), paso 7 (prellenado), paso 8 (revisión humana por la persona responsable, sin IA), paso 9 (redacción final con firma, anexo y descarga en Word y PDF). La conclusión aprobada es lo que ven docentes y profesionales. Los prompts exactos viven en `lib/consenso/prompts.ts`.
 - **Sistemas** (`/sistemas`): los sistemas de VTG que ya corren o están en desarrollo (`lib/sistemas.ts`).
 - **Accesos** (`/accesos`, solo administradoras): matriz de personas por aplicación.
 

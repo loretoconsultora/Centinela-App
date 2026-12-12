@@ -7,7 +7,7 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
 
-const TIPOS_ETAPA2: TipoInsumo[] = ["debate", "planeacion_macro", "ejes_transversales"];
+const TIPOS_ACEPTADOS: TipoInsumo[] = ["debate", "planeacion_macro", "ejes_transversales", "transcripcion", "notas_manuales"];
 
 // Carga un insumo: archivo, link de Drive (recomendado) o texto pegado.
 export async function POST(
@@ -29,7 +29,7 @@ export async function POST(
   try {
     const form = await request.formData();
     const tipo = form.get("tipo");
-    if (typeof tipo !== "string" || !TIPOS_ETAPA2.includes(tipo as TipoInsumo)) {
+    if (typeof tipo !== "string" || !TIPOS_ACEPTADOS.includes(tipo as TipoInsumo)) {
       return NextResponse.json({ error: "Tipo de insumo no válido." }, { status: 400 });
     }
     const nombreForm = typeof form.get("nombre") === "string" ? (form.get("nombre") as string).trim() : "";
@@ -81,6 +81,8 @@ export async function POST(
 
     // Si cambió el debate, todo lo calculado a partir de él queda desactualizado.
     if (tipo === "debate") await marcarSiguientesDesactualizados(admin, id, "1A");
+    // Si cambió lo dicho en la reunión, el prellenado y lo que sigue quedan desactualizados.
+    if (tipo === "transcripcion" || tipo === "notas_manuales") await marcarSiguientesDesactualizados(admin, id, "5");
     return NextResponse.json({ ok: true });
   } catch (e) {
     const mensaje = e instanceof Error ? e.message : "No se pudo leer el documento.";

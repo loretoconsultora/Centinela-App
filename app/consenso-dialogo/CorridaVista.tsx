@@ -5,24 +5,18 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PlataformaShell } from "@/app/components/PlataformaShell";
 import { CorridaCompleta } from "@/app/consenso-dialogo/CorridaCompleta";
-import { InsumosPanel } from "@/app/consenso-dialogo/InsumosPanel";
+import { CAMPOS_REUNION, InsumosPanel } from "@/app/consenso-dialogo/InsumosPanel";
+import { PanelRevision } from "@/app/consenso-dialogo/PanelRevision";
 import { VistaLector } from "@/app/consenso-dialogo/VistaLector";
 import { PanelPaso } from "@/app/consenso-dialogo/PanelPaso";
 import { PESTANAS } from "@/lib/consenso/pasos";
 import type { CorridaDetalle } from "@/lib/consenso/tipos";
 
-const PESTANAS_PROXIMAS = [
-  { numero: 6, titulo: "Transcripción" },
-  { numero: 7, titulo: "Prellenado" },
-  { numero: 8, titulo: "Revisión" },
-  { numero: 9, titulo: "Final" },
-];
-
 function Contenido({ id }: { id: string }) {
   const aviso = useSearchParams().get("aviso");
   const [detalle, setDetalle] = useState<CorridaDetalle | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // 0 = corrida completa; 1 a 5 = pasos.
+  // 0 = corrida completa; 1 a 9 = pasos del proceso (el 6 es la reunión).
   const [pestana, setPestana] = useState(1);
 
   const cargar = useCallback(() => {
@@ -92,7 +86,10 @@ function Contenido({ id }: { id: string }) {
           Corrida completa
         </button>
         {PESTANAS.map((p) => {
-          const hecho = p.pasos.filter((s) => s !== "1B").every((s) => aprobado(s));
+          const hecho =
+            p.numero === 6
+              ? detalle.insumos.some((i) => i.tipo === "transcripcion")
+              : p.pasos.filter((s) => s !== "1B" && s !== "9B").every((s) => aprobado(s));
           return (
             <button
               key={p.numero}
@@ -108,20 +105,33 @@ function Contenido({ id }: { id: string }) {
             </button>
           );
         })}
-        {PESTANAS_PROXIMAS.map((p) => (
-          <span
-            key={p.numero}
-            title="Disponible en la siguiente etapa"
-            className="whitespace-nowrap border-b-2 border-transparent px-3 pb-2.5 pt-1 text-sm text-foreground-muted opacity-50"
-          >
-            {p.numero} {p.titulo}
-          </span>
-        ))}
       </nav>
 
       <div className="flex flex-col gap-6">
         {!actual && <CorridaCompleta detalle={detalle} />}
+        {actual?.numero === 6 && (
+          <section className="card card-lg p-5 sm:p-6 flex flex-col gap-4">
+            <div>
+              <h3 className="text-base font-semibold tracking-tight text-foreground">
+                Paso 6 · Reunión del equipo
+              </h3>
+              <p className="text-sm text-foreground-muted mt-1">
+                Con las preguntas orientadoras del paso 5 se hace la reunión. Aquí se carga lo que se dijo:
+                la transcripción (obligatoria) y, si las hay, notas a mano. Con eso el paso 7 prellena
+                las respuestas. Las notas que escribas en los pasos 4 y 5 también se envían.
+              </p>
+              {!aprobado("5") && (
+                <p className="text-xs text-[#8a6d00] mt-2">
+                  Todavía no está aprobado el paso 5 (preguntas orientadoras); puedes cargar la
+                  transcripción desde ya.
+                </p>
+              )}
+            </div>
+            <InsumosPanel detalle={detalle} onCambio={cargar} campos={CAMPOS_REUNION} />
+          </section>
+        )}
         {actual?.pasos.map((sub) => {
+          if (sub === "8") return <PanelRevision key={sub} detalle={detalle} onCambio={cargar} />;
           if (sub === "1B" && !hayPlaneacion) {
             return (
               <p key={sub} className="text-sm text-foreground-muted">

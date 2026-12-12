@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sesionConsenso } from "@/lib/consenso/acceso";
-import { PASOS } from "@/lib/consenso/pasos";
+import { PASOS_CONTADOS } from "@/lib/consenso/pasos";
 import type { CorridaResumen, EstatusCorrida } from "@/lib/consenso/tipos";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 
@@ -37,7 +37,7 @@ export async function GET() {
   const resumen: CorridaResumen[] = visibles.map((c) => {
     const dim = c.consenso_dimensiones as unknown as { nombre: string } | null;
     const suyos = (pasos ?? []).filter((p) => p.corrida_id === c.id);
-    const aprobados = suyos.filter((p) => p.estado === "aprobado" && !p.desactualizado && p.subpaso !== "1B").length;
+    const aprobados = suyos.filter((p) => p.estado === "aprobado" && !p.desactualizado && PASOS_CONTADOS.includes(p.subpaso as never)).length;
     // Completada = la conclusión final (9A) está aprobada y al día.
     const estatus: EstatusCorrida = conConclusion.has(c.id as string)
       ? "completada"
@@ -53,7 +53,7 @@ export async function GET() {
       estado: c.estado as "en_curso" | "cerrada",
       estatus,
       aprobados,
-      total: PASOS.filter((p) => p.subpaso !== "1B").length,
+      total: PASOS_CONTADOS.length,
       created_at: c.created_at as string,
     };
   });

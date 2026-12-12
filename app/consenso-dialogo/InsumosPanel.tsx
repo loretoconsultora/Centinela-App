@@ -5,10 +5,34 @@ import { TIPO_INSUMO_LABEL, type CorridaDetalle, type TipoInsumo } from "@/lib/c
 
 const campo = "w-full rounded-[10px] border border-border bg-background px-3 py-2 text-sm text-foreground";
 
-const CAMPOS: { tipo: TipoInsumo; obligatorio: boolean; ayuda: string }[] = [
+export interface CampoInsumo {
+  tipo: TipoInsumo;
+  obligatorio: boolean;
+  ayuda: string;
+  /** Permite también pegar el texto directamente. */
+  permiteTexto?: boolean;
+}
+
+export const CAMPOS_BASE: CampoInsumo[] = [
   { tipo: "debate", obligatorio: true, ayuda: "La tabla donde el equipo aporta. Es la base de todo el proceso." },
   { tipo: "planeacion_macro", obligatorio: false, ayuda: "Opcional: permite verificar los tópicos contra la planeación (paso 1B)." },
   { tipo: "ejes_transversales", obligatorio: false, ayuda: "Opcional: se usa junto con la planeación macro en el paso 1B." },
+];
+
+// Paso 6 (la reunión): lo que se dijo, para prellenar las respuestas en el paso 7.
+export const CAMPOS_REUNION: CampoInsumo[] = [
+  {
+    tipo: "transcripcion",
+    obligatorio: true,
+    ayuda:
+      "La transcripción de Meet o Zoom: link del Google Doc de Drive, o archivo .docx, .txt, .vtt, .srt o PDF.",
+  },
+  {
+    tipo: "notas_manuales",
+    obligatorio: false,
+    ayuda: "Opcional: notas tomadas a mano en la reunión (link, archivo o texto pegado).",
+    permiteTexto: true,
+  },
 ];
 
 function Campo({
@@ -16,6 +40,7 @@ function Campo({
   tipo,
   obligatorio,
   ayuda,
+  permiteTexto,
   actual,
   puedeCoordinar,
   onCambio,
@@ -24,6 +49,7 @@ function Campo({
   tipo: TipoInsumo;
   obligatorio: boolean;
   ayuda: string;
+  permiteTexto?: boolean;
   actual: CorridaDetalle["insumos"][number] | undefined;
   puedeCoordinar: boolean;
   onCambio: () => void;
@@ -31,6 +57,7 @@ function Campo({
   const [abierto, setAbierto] = useState(false);
   const [link, setLink] = useState("");
   const [archivo, setArchivo] = useState<File | null>(null);
+  const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,11 +68,13 @@ function Campo({
       const form = new FormData();
       form.set("tipo", tipo);
       if (archivo) form.set("archivo", archivo);
-      else form.set("link", link.trim());
+      else if (link.trim()) form.set("link", link.trim());
+      else form.set("texto", texto);
       const res = await fetch(`/api/consenso/corridas/${corridaId}/insumos`, { method: "POST", body: form });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setError(data.error || "No se pudo cargar el documento.");
       setLink("");
+      setTexto("");
       setArchivo(null);
       setAbierto(false);
       onCambio();
@@ -101,18 +130,33 @@ function Campo({
           <p className="text-xs text-foreground-muted">o sube un archivo (hasta 4 MB):</p>
           <input
             type="file"
-            accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.md"
+            accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.md,.vtt,.srt"
             onChange={(e) => {
               setArchivo(e.target.files?.[0] ?? null);
               setLink("");
             }}
             className="text-sm"
           />
+          {permiteTexto && (
+            <>
+              <p className="text-xs text-foreground-muted">o pega el texto:</p>
+              <textarea
+                className={`${campo} min-h-24`}
+                value={texto}
+                onChange={(e) => {
+                  setTexto(e.target.value);
+                  setLink("");
+                  setArchivo(null);
+                }}
+                placeholder="Pega aquí las notas"
+              />
+            </>
+          )}
           {error && <p className="text-xs text-rojo">{error}</p>}
           <div className="flex gap-2">
             <button
               onClick={subir}
-              disabled={enviando || (!archivo && link.trim().length < 10)}
+              disabled={enviando || (!archivo && link.trim().length < 10 && texto.trim().length < 20)}
               className="rounded-[10px] bg-foreground px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
             >
               {enviando ? "Leyendo el documento…" : "Guardar"}
@@ -127,16 +171,25 @@ function Campo({
   );
 }
 
-export function InsumosPanel({ detalle, onCambio }: { detalle: CorridaDetalle; onCambio: () => void }) {
+export function InsumosPanel({
+  detalle,
+  onCambio,
+  campos = CAMPOS_BASE,
+}: {
+  detalle: CorridaDetalle;
+  onCambio: () => void;
+  campos?: CampoInsumo[];
+}) {
   return (
-    <section className="grid gap-3 lg:grid-cols-3">
-      {CAMPOS.map((c) => (
+    <section className={`grid gap-3 ${campos.length >= 3 ? "lg:grid-cols-3" : "sm:grid-cols-2"}`}>
+      {campos.map((c) => (
         <Campo
           key={c.tipo}
           corridaId={detalle.corrida.id}
           tipo={c.tipo}
           obligatorio={c.obligatorio}
           ayuda={c.ayuda}
+          permiteTexto={c.permiteTexto}
           actual={detalle.insumos.find((i) => i.tipo === c.tipo)}
           puedeCoordinar={detalle.puedeCoordinar}
           onCambio={onCambio}
