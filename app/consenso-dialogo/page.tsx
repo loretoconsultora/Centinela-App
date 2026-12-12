@@ -34,8 +34,9 @@ function Lista() {
             Metodología Transversal, Consenso y Diálogo
           </h1>
           <p className="text-sm text-foreground-muted mt-1">
-            Cada corrida convierte el debate de una dimensión en una decisión redactada, en 9 pasos
-            con revisión humana.
+            {puedeCoordinar
+              ? "Cada corrida convierte el debate de una dimensión en una decisión redactada, en 9 pasos con revisión humana."
+              : "Aquí están las conclusiones finales ya redactadas, con los documentos de origen."}
           </p>
         </div>
         {puedeCoordinar && !nueva && (
@@ -55,7 +56,9 @@ function Lista() {
       {corridas && corridas.length === 0 && !nueva && (
         <div className="card card-lg p-6 max-w-xl">
           <p className="text-sm text-foreground">
-            Todavía no hay corridas. {puedeCoordinar ? "Crea la primera con «Nueva corrida»." : ""}
+            {puedeCoordinar
+              ? "Todavía no hay corridas. Crea la primera con «Nueva corrida»."
+              : "Todavía no hay conclusiones finales publicadas."}
           </p>
         </div>
       )}
@@ -70,9 +73,13 @@ function Lista() {
               <p className="text-xs text-foreground-muted">{c.dimension_nombre}</p>
               <h2 className="text-base font-semibold tracking-tight text-foreground">{c.titulo}</h2>
               <p className="text-xs text-foreground-muted">Responsable: {c.responsable_nombre}</p>
-              <p className="text-xs text-foreground mt-1">
-                Pasos aprobados: {c.aprobados} de {c.total}
-              </p>
+              {puedeCoordinar ? (
+                <p className="text-xs text-foreground mt-1">
+                  Pasos aprobados: {c.aprobados} de {c.total}
+                </p>
+              ) : (
+                <p className="text-xs text-foreground mt-1">Ver conclusión final</p>
+              )}
             </Link>
           ))}
         </div>

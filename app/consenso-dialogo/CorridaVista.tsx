@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PlataformaShell } from "@/app/components/PlataformaShell";
+import { CorridaCompleta } from "@/app/consenso-dialogo/CorridaCompleta";
 import { InsumosPanel } from "@/app/consenso-dialogo/InsumosPanel";
+import { VistaLector } from "@/app/consenso-dialogo/VistaLector";
 import { PanelPaso } from "@/app/consenso-dialogo/PanelPaso";
 import { PESTANAS } from "@/lib/consenso/pasos";
 import type { CorridaDetalle } from "@/lib/consenso/tipos";
@@ -20,6 +22,7 @@ function Contenido({ id }: { id: string }) {
   const aviso = useSearchParams().get("aviso");
   const [detalle, setDetalle] = useState<CorridaDetalle | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 0 = corrida completa; 1 a 5 = pasos.
   const [pestana, setPestana] = useState(1);
 
   const cargar = useCallback(() => {
@@ -44,11 +47,13 @@ function Contenido({ id }: { id: string }) {
   if (error) return <p className="text-sm text-rojo">{error}</p>;
   if (!detalle) return <p className="text-sm text-foreground-muted">Cargando…</p>;
 
+  if (detalle.vistaLector) return <VistaLector detalle={detalle} />;
+
   const { corrida, dimension, uso } = detalle;
   const pctUso = Math.round((uso.tokens / uso.tope) * 100);
   const aprobado = (sub: string) =>
     detalle.pasos.some((p) => p.subpaso === sub && p.estado === "aprobado" && !p.desactualizado);
-  const actual = PESTANAS.find((p) => p.numero === pestana) ?? PESTANAS[0];
+  const actual = PESTANAS.find((p) => p.numero === pestana);
   const hayPlaneacion = detalle.insumos.some((i) => i.tipo === "planeacion_macro");
 
   return (
@@ -75,6 +80,17 @@ function Contenido({ id }: { id: string }) {
       <InsumosPanel detalle={detalle} onCambio={cargar} />
 
       <nav aria-label="Pasos" className="flex gap-1 overflow-x-auto border-b border-border -mb-2">
+        <button
+          onClick={() => setPestana(0)}
+          aria-current={pestana === 0 ? "page" : undefined}
+          className={`whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-sm font-semibold transition ${
+            pestana === 0
+              ? "border-foreground text-foreground"
+              : "border-transparent text-foreground-muted hover:text-foreground"
+          }`}
+        >
+          Corrida completa
+        </button>
         {PESTANAS.map((p) => {
           const hecho = p.pasos.filter((s) => s !== "1B").every((s) => aprobado(s));
           return (
@@ -104,7 +120,8 @@ function Contenido({ id }: { id: string }) {
       </nav>
 
       <div className="flex flex-col gap-6">
-        {actual.pasos.map((sub) => {
+        {!actual && <CorridaCompleta detalle={detalle} />}
+        {actual?.pasos.map((sub) => {
           if (sub === "1B" && !hayPlaneacion) {
             return (
               <p key={sub} className="text-sm text-foreground-muted">
@@ -115,7 +132,7 @@ function Contenido({ id }: { id: string }) {
           }
           return <PanelPaso key={sub} detalle={detalle} subpaso={sub} onCambio={cargar} />;
         })}
-        {actual.numero === 1 && (
+        {actual?.numero === 1 && (
           <p className="text-xs text-foreground-muted">
             Antes de aprobar el paso 1A, ajusta la lista con «Editar» (une, separa, agrega o quita
             tópicos). La lista aprobada es la que usa el paso 2.

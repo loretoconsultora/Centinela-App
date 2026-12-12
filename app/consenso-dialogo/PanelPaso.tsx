@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Markdown } from "@/app/components/Markdown";
+import { CargandoPaso } from "@/app/consenso-dialogo/CargandoPaso";
 import { PASOS_POR_ID, disponibilidad, type Subpaso } from "@/lib/consenso/pasos";
 import type { CorridaDetalle, PasoGuardado } from "@/lib/consenso/tipos";
 
 const BOTON = "rounded-[10px] px-3.5 py-2 text-sm font-medium transition disabled:opacity-40";
 
-function Etiqueta({ paso }: { paso: PasoGuardado | undefined }) {
+function Etiqueta({ paso, autoAprobar }: { paso: PasoGuardado | undefined; autoAprobar: boolean }) {
   if (!paso) return <span className="text-xs text-foreground-muted">Sin correr</span>;
   if (paso.estado === "corriendo") return <span className="text-xs text-[#8a6d00]">Corriendo…</span>;
-  if (paso.estado === "aprobado") return <span className="text-xs text-verde">Aprobado</span>;
+  if (paso.estado === "aprobado" && !paso.desactualizado) {
+    return <span className="text-xs font-medium text-verde">{autoAprobar ? "Completado" : "Aprobado"} ✔</span>;
+  }
+  if (paso.estado === "aprobado") return <span className="text-xs text-[#8a6d00]">Desactualizado</span>;
   if (paso.estado === "por_revisar") return <span className="text-xs text-[#8a6d00]">Por revisar</span>;
   return <span className="text-xs text-foreground-muted">Sin correr</span>;
 }
@@ -34,6 +38,7 @@ export function PanelPaso({
   const [corriendo, setCorriendo] = useState(false);
   const [seg, setSeg] = useState(0);
   const [vivo, setVivo] = useState("");
+  const [vuelta, setVuelta] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [editando, setEditando] = useState(false);
   const [borrador, setBorrador] = useState("");
@@ -41,7 +46,6 @@ export function PanelPaso({
   const [notasEditadas, setNotasEditadas] = useState<string | null>(null);
   const notas = notasEditadas ?? paso?.notas ?? "";
   const [ocupado, setOcupado] = useState(false);
-  const vivoRef = useRef<HTMLPreElement>(null);
 
   useEffect(() => {
     if (!corriendo) return;
@@ -53,9 +57,6 @@ export function PanelPaso({
       window.removeEventListener("beforeunload", aviso);
     };
   }, [corriendo]);
-  useEffect(() => {
-    if (vivoRef.current) vivoRef.current.scrollTop = vivoRef.current.scrollHeight;
-  }, [vivo]);
 
   const estados = Object.fromEntries(
     detalle.pasos.map((p) => [p.subpaso, { estado: p.estado, desactualizado: p.desactualizado, obsoleto: p.obsoleto }])
@@ -63,29 +64,51 @@ export function PanelPaso({
   const disp = disponibilidad(def, estados, detalle.insumos.map((i) => i.tipo));
   const sigueCorriendoEnOtraPestana = paso?.estado === "corriendo" && !paso.obsoleto && !corriendo;
 
-  async function correr() {
+  // Corre el paso. Si una llamada no alcanza a terminar (el servidor trabaja
+  // por tramos de unos 4 minutos), se pide continuar automáticamente: la
+  // pantalla de carga se mantiene hasta que el paso termina de verdad.
+  async function correr(retomar = false) {
     setError(null);
     setVivo("");
+    setVuelta(0);
     setSeg(0);
     setCorriendo(true);
+    const MARCA_CONTINUA = "\n[CONTINUA]";
+    const MAX_TRAMOS = 8;
     try {
-      const res = await fetch(`/api/consenso/corridas/${corridaId}/pasos/${subpaso}/correr`, { method: "POST" });
-      if (!res.ok || !res.body) {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error || "No se pudo correr el paso.");
-        return;
-      }
-      const lector = res.body.getReader();
-      const decodificador = new TextDecoder();
       let acumulado = "";
-      for (;;) {
-        const { done, value } = await lector.read();
-        if (done) break;
-        acumulado += decodificador.decode(value, { stream: true });
-        setVivo(acumulado);
+      let continuar = retomar;
+      for (let tramo = 0; tramo < MAX_TRAMOS; tramo++) {
+        setVuelta(tramo);
+        const res = await fetch(
+          `/api/consenso/corridas/${corridaId}/pasos/${subpaso}/correr${continuar ? "?continuar=1" : ""}`,
+          { method: "POST" }
+        );
+        if (!res.ok || !res.body) {
+          const data = await res.json().catch(() => ({}));
+          setError(data.error || "No se pudo correr el paso.");
+          return;
+        }
+        const lector = res.body.getReader();
+        const decodificador = new TextDecoder();
+        let deEsteTramo = "";
+        for (;;) {
+          const { done, value } = await lector.read();
+          if (done) break;
+          deEsteTramo += decodificador.decode(value, { stream: true });
+          setVivo(acumulado + deEsteTramo.replace(MARCA_CONTINUA, ""));
+        }
+        const pideContinuar = deEsteTramo.endsWith(MARCA_CONTINUA);
+        acumulado += deEsteTramo.replace(MARCA_CONTINUA, "");
+        const marca = deEsteTramo.lastIndexOf("[ERROR] ");
+        if (marca >= 0) {
+          setError(deEsteTramo.slice(marca + 8).trim());
+          return;
+        }
+        if (!pideContinuar) return;
+        continuar = true;
       }
-      const marca = acumulado.lastIndexOf("[ERROR] ");
-      if (marca >= 0) setError(acumulado.slice(marca + 8).trim());
+      setError("El paso es muy largo y no alcanzó a terminar. Usa «Continuar donde se quedó».");
     } catch {
       setError("Se perdió la conexión. Si el paso siguió corriendo, aparecerá aquí en un momento.");
     } finally {
@@ -121,8 +144,6 @@ export function PanelPaso({
 
   const tieneResultado = !!paso?.resultado;
   const mostrarNotas = subpaso === "4" || subpaso === "5";
-  const mm = Math.floor(seg / 60);
-  const ss = String(seg % 60).padStart(2, "0");
 
   const resultado = tieneResultado ? (
     editando ? (
@@ -165,9 +186,14 @@ export function PanelPaso({
             </p>
           )}
         </div>
-        <Etiqueta paso={paso} />
+        <Etiqueta paso={paso} autoAprobar={!!def.autoAprobar} />
       </div>
 
+      {def.autoAprobar && paso?.estado === "aprobado" && !paso.desactualizado && (
+        <p className="rounded-[10px] border border-verde bg-surface p-3 text-sm font-medium text-verde">
+          ✔ Paso {def.subpaso} · {def.titulo} — Completado
+        </p>
+      )}
       {paso?.desactualizado && (
         <p className="rounded-[10px] bg-surface border border-border p-3 text-xs text-[#8a6d00]">
           Este resultado quedó desactualizado porque cambió un paso anterior. Vuelve a correrlo, o
@@ -182,18 +208,36 @@ export function PanelPaso({
       )}
       {(error || paso?.error) && <p className="text-sm text-rojo">{error ?? paso?.error}</p>}
       {sigueCorriendoEnOtraPestana && (
-        <p className="text-sm text-[#8a6d00]">Este paso se está corriendo. El resultado aparecerá aquí al terminar.</p>
+        <div className="flex items-center gap-3 rounded-[10px] border border-border bg-surface p-3">
+          <span
+            aria-hidden="true"
+            className="h-5 w-5 shrink-0 rounded-full border-2 border-border border-t-foreground animate-spin"
+          />
+          <p className="text-sm text-foreground">
+            Este paso se está corriendo. Puede tardar varios minutos; el resultado aparecerá aquí al
+            terminar.
+          </p>
+        </div>
       )}
 
       {puedeCoordinar && (
         <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={correr}
+            onClick={() => correr()}
             disabled={corriendo || !disp.puede || ocupado}
             className={`${BOTON} bg-foreground text-white`}
           >
             {corriendo ? "Corriendo…" : tieneResultado ? "Volver a correr" : "Correr paso"}
           </button>
+          {paso?.estado === "corriendo" && paso.obsoleto && tieneResultado && (
+            <button
+              onClick={() => correr(true)}
+              disabled={corriendo || ocupado}
+              className={`${BOTON} border border-border text-foreground`}
+            >
+              Continuar donde se quedó
+            </button>
+          )}
           {tieneResultado && !editando && paso?.estado !== "corriendo" && (
             <button
               onClick={() => {
@@ -230,18 +274,13 @@ export function PanelPaso({
       )}
 
       {corriendo && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs text-foreground-muted">
-            La IA está trabajando ({mm}:{ss}). No cierres esta pestaña; los pasos largos pueden tardar
-            unos minutos.
-          </p>
-          <pre
-            ref={vivoRef}
-            className="max-h-64 overflow-auto rounded-[10px] bg-surface border border-border p-3 text-xs whitespace-pre-wrap text-foreground-muted"
-          >
-            {vivo || "Leyendo el material…"}
-          </pre>
-        </div>
+        <CargandoPaso
+          titulo={`Paso ${def.subpaso} · ${def.titulo}`}
+          segundos={seg}
+          caracteres={vivo.length}
+          vuelta={vuelta}
+          vivo={vivo}
+        />
       )}
 
       {!corriendo &&

@@ -21,14 +21,23 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 
 export const maxDuration = 300;
 
+// Cada llamada trabaja como máximo este tiempo; si el paso no termina, guarda
+// lo avanzado y pide continuar en otra llamada. Así un paso puede tardar más
+// de 5 minutos sin chocar con el límite de la plataforma.
+const TIEMPO_MAX_MS = 240_000;
+const CONTINUAR_INSTRUCCION =
+  "Continúa exactamente donde te quedaste, sin repetir nada de lo anterior y sin introducciones. Mantén el mismo formato (si estabas dentro de una tabla, sigue con las filas) y termina todo lo que pide la instrucción original.";
+
 const MODELO = process.env.CONSENSO_MODEL || process.env.CENTINELA_MODEL || "claude-opus-5-5";
 const MAX_SALIDA = 24000;
 
 // Corre un paso con la IA y devuelve el texto en streaming mientras se genera.
 // Al terminar guarda el resultado (estado «por revisar»); aprobarlo es una
-// acción aparte de la coordinadora.
+// acción aparte de la coordinadora (salvo los pasos 2 y 3, que no se revisan y
+// quedan «Completados» al terminar). Con ?continuar=1 retoma un paso que se
+// cortó por tiempo.
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string; sub: string }> }
 ) {
   const ctx = await sesionConsenso();
@@ -65,6 +74,15 @@ export async function POST(
     };
   }
   const def = PASOS_POR_ID[sub as Subpaso];
+  const continuar = request.nextUrl.searchParams.get("continuar") === "1";
+  const previoPaso = (pasos ?? []).find((p) => p.subpaso === sub);
+  if (continuar) {
+    if (!previoPaso || previoPaso.estado !== "corriendo" || !previoPaso.resultado) {
+      return NextResponse.json({ error: "No hay un avance que continuar. Corre el paso desde el inicio." }, { status: 409 });
+    }
+    // El avance parcial no bloquea a su propia continuación.
+    estados[sub] = { estado: "por_revisar", desactualizado: false };
+  }
   const disp = disponibilidad(def, estados, (insumos ?? []).map((i) => i.tipo as TipoInsumo));
   if (!disp.puede) return NextResponse.json({ error: disp.motivo }, { status: 409 });
 
@@ -98,7 +116,8 @@ export async function POST(
   });
 
   // Marca el paso como «corriendo» (conservando lo anterior por si falla).
-  const previo = (pasos ?? []).find((p) => p.subpaso === sub);
+  const previo = previoPaso;
+  const parcialPrevio = continuar ? previo?.resultado ?? "" : "";
   const ahoraIso = new Date().toISOString();
   const { error: eMarca } = await admin.from("consenso_pasos").upsert(
     {
@@ -107,7 +126,7 @@ export async function POST(
       numero: def.numero,
       estado: "corriendo",
       error: null,
-      prompt_enviado: mensaje,
+      ...(continuar ? {} : { prompt_enviado: mensaje }),
       modelo: MODELO,
       corrido_por: ctx.sesion.user.id,
       updated_at: ahoraIso,
@@ -133,35 +152,83 @@ export async function POST(
         }
       };
       try {
+        const mensajes: Anthropic.MessageParam[] = [{ role: "user", content: mensaje }];
+        if (continuar) {
+          mensajes.push({ role: "assistant", content: parcialPrevio.trimEnd() });
+          mensajes.push({ role: "user", content: CONTINUAR_INSTRUCCION });
+        }
         const stream = client.messages.stream({
           model: MODELO,
           max_tokens: MAX_SALIDA,
           system: sistema,
-          messages: [{ role: "user", content: mensaje }],
+          messages: mensajes,
         });
-        stream.on("text", (t) => enviar(t));
-        const final = await stream.finalMessage();
+        let acumulado = "";
+        let cortadoPorTiempo = false;
+        stream.on("text", (t) => {
+          acumulado += t;
+          enviar(t);
+        });
+        const temporizador = setTimeout(() => {
+          cortadoPorTiempo = true;
+          stream.abort();
+        }, TIEMPO_MAX_MS);
+
+        let final: Anthropic.Message | null = null;
+        try {
+          final = await stream.finalMessage();
+        } catch (errorStream) {
+          if (!cortadoPorTiempo) throw errorStream;
+        } finally {
+          clearTimeout(temporizador);
+        }
+
+        const tokensPrevios = { e: previo?.tokens_entrada ?? 0, s: previo?.tokens_salida ?? 0 };
+
+        if (!final) {
+          // Se acabó el tiempo de esta llamada: se guarda lo avanzado y se pide continuar.
+          const estEntrada = Math.ceil((sistema.length + mensaje.length + parcialPrevio.length) / 3.5);
+          const estSalida = Math.ceil(acumulado.length / 3.5);
+          await admin
+            .from("consenso_pasos")
+            .update({
+              resultado: parcialPrevio + acumulado,
+              estado: "corriendo",
+              tokens_entrada: tokensPrevios.e + estEntrada,
+              tokens_salida: tokensPrevios.s + estSalida,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("corrida_id", id)
+            .eq("subpaso", sub);
+          enviar("\n[CONTINUA]");
+          return;
+        }
 
         if (String(final.stop_reason) === "refusal") throw new Error("El modelo rechazó procesar este contenido.");
-        const texto = final.content
-          .filter((b): b is Anthropic.TextBlock => b.type === "text")
-          .map((b) => b.text)
-          .join("")
-          .trim();
+        const texto = (
+          parcialPrevio +
+          final.content
+            .filter((b): b is Anthropic.TextBlock => b.type === "text")
+            .map((b) => b.text)
+            .join("")
+        ).trim();
         if (!texto) throw new Error("El modelo no devolvió contenido. Vuelve a intentarlo.");
 
+        const truncado = final.stop_reason === "max_tokens";
+        // Los pasos sin revisión humana (2 y 3) quedan «Completados» solos, salvo que se hayan cortado.
+        const completarSolo = !!def.autoAprobar && !truncado;
         await admin
           .from("consenso_pasos")
           .update({
             resultado: texto,
-            estado: "por_revisar",
-            truncado: final.stop_reason === "max_tokens",
+            estado: completarSolo ? "aprobado" : "por_revisar",
+            truncado,
             desactualizado: false,
             error: null,
-            tokens_entrada: final.usage?.input_tokens ?? 0,
-            tokens_salida: final.usage?.output_tokens ?? 0,
+            tokens_entrada: tokensPrevios.e + (final.usage?.input_tokens ?? 0),
+            tokens_salida: tokensPrevios.s + (final.usage?.output_tokens ?? 0),
             revisado_por: null,
-            revisado_en: null,
+            revisado_en: completarSolo ? new Date().toISOString() : null,
             updated_at: new Date().toISOString(),
           })
           .eq("corrida_id", id)
@@ -169,6 +236,9 @@ export async function POST(
         await marcarSiguientesDesactualizados(admin, id, sub as Subpaso);
       } catch (e) {
         const mensajeError = e instanceof Error ? e.message : "No se pudo completar el paso.";
+        // Si lo guardado era un avance parcial, queda marcado como incompleto
+        // (no se puede aprobar hasta volver a correr el paso o completarlo a mano).
+        const eraParcial = !!previo?.resultado && (continuar || previo.estado === "corriendo");
         await admin
           .from("consenso_pasos")
           .update({
@@ -177,6 +247,7 @@ export async function POST(
                 ? "por_revisar"
                 : previo.estado
               : "pendiente",
+            ...(eraParcial ? { truncado: true } : {}),
             error: mensajeError.slice(0, 500),
             updated_at: new Date().toISOString(),
           })

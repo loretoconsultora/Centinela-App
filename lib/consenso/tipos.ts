@@ -52,6 +52,8 @@ export interface InsumoResumen {
   tipo: TipoInsumo;
   nombre: string;
   caracteres: number;
+  /** Link de Drive de donde se leyó; nulo si fue archivo o texto pegado. */
+  origen_url: string | null;
   advertencia: string | null;
   created_at: string;
 }
@@ -80,6 +82,8 @@ export interface CorridaDetalle {
   pasos: PasoGuardado[];
   uso: { tokens: number; tope: number };
   puedeCoordinar: boolean;
+  /** Quien no es núcleo ni administradora: solo ve título, input y conclusión final. */
+  vistaLector: boolean;
 }
 
 export interface CorridaResumen {

@@ -23,13 +23,15 @@ export interface PasoDef {
   siguientes: Subpaso[];
   /** Nadie lee este resultado: se muestra colapsado. */
   colapsado?: boolean;
+  /** Sin revisión humana: al terminar bien, el paso queda «Completado» solo. */
+  autoAprobar?: boolean;
 }
 
 export const PASOS: PasoDef[] = [
   { subpaso: "1A", numero: 1, titulo: "Lista de tópicos", requiere: [], insumos: ["debate"], siguientes: ["2", "3", "4", "5"] },
   { subpaso: "1B", numero: 1, titulo: "Verificación contra la planeación macro", requiere: ["1A"], insumos: ["planeacion_macro"], siguientes: [] },
-  { subpaso: "2", numero: 2, titulo: "Ordenar por tópico", requiere: ["1A"], insumos: ["debate"], siguientes: ["3", "4", "5"], colapsado: true },
-  { subpaso: "3", numero: 3, titulo: "Priorizar", requiere: ["2"], insumos: [], siguientes: ["4", "5"], colapsado: true },
+  { subpaso: "2", numero: 2, titulo: "Ordenar por tópico", requiere: ["1A"], insumos: ["debate"], siguientes: ["3", "4", "5"], colapsado: true, autoAprobar: true },
+  { subpaso: "3", numero: 3, titulo: "Priorizar", requiere: ["2"], insumos: [], siguientes: ["4", "5"], colapsado: true, autoAprobar: true },
   { subpaso: "4", numero: 4, titulo: "Coincidencias y contrastes", requiere: ["3"], insumos: [], siguientes: ["5"] },
   { subpaso: "5", numero: 5, titulo: "Preguntas orientadoras", requiere: ["4"], insumos: [], siguientes: [] },
 ];

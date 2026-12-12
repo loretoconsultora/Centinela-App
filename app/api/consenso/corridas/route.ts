@@ -26,7 +26,15 @@ export async function GET() {
     ? await admin.from("consenso_pasos").select("corrida_id, subpaso, estado, desactualizado").in("corrida_id", ids)
     : { data: [] as { corrida_id: string; subpaso: string; estado: string; desactualizado: boolean }[] };
 
-  const resumen: CorridaResumen[] = (corridas ?? []).map((c) => {
+  // Quien no es núcleo ni administradora solo ve las corridas con conclusión final.
+  const conConclusion = new Set(
+    (pasos ?? [])
+      .filter((p) => p.subpaso === "9A" && p.estado === "aprobado" && !p.desactualizado)
+      .map((p) => p.corrida_id)
+  );
+  const visibles = ctx.puedeCoordinar ? (corridas ?? []) : (corridas ?? []).filter((c) => conConclusion.has(c.id as string));
+
+  const resumen: CorridaResumen[] = visibles.map((c) => {
     const dim = c.consenso_dimensiones as unknown as { nombre: string } | null;
     const aprobados = (pasos ?? []).filter(
       (p) => p.corrida_id === c.id && p.estado === "aprobado" && !p.desactualizado && p.subpaso !== "1B"

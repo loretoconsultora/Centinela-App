@@ -28,7 +28,7 @@ export async function cargarDetalle(
   const [{ data: insumos }, { data: pasos }] = await Promise.all([
     admin
       .from("consenso_insumos")
-      .select("id, tipo, nombre, texto_extraido, advertencia, created_at")
+      .select("id, tipo, nombre, texto_extraido, origen_url, advertencia, created_at")
       .eq("corrida_id", id)
       .order("created_at"),
     admin.from("consenso_pasos").select("*").eq("corrida_id", id),
@@ -55,6 +55,7 @@ export async function cargarDetalle(
     tipo: i.tipo,
     nombre: i.nombre,
     caracteres: (i.texto_extraido as string).length,
+    origen_url: (i.origen_url as string | null) ?? null,
     advertencia: i.advertencia,
     created_at: i.created_at,
   }));
@@ -66,6 +67,7 @@ export async function cargarDetalle(
     pasos: pasosOut,
     uso: { tokens, tope: topeTokens(process.env.CONSENSO_MAX_TOKENS_POR_CORRIDA) },
     puedeCoordinar,
+    vistaLector: false,
   };
 }
 
@@ -96,4 +98,28 @@ export async function marcarSiguientesDesactualizados(
       })
       .eq("id", p.id);
   }
+}
+
+/** ¿La corrida ya tiene conclusión final (paso 9A aprobado y al día)? */
+export function conclusionFinal(detalle: CorridaDetalle): PasoGuardado | undefined {
+  return detalle.pasos.find(
+    (p) => p.subpaso === "9A" && p.estado === "aprobado" && !p.desactualizado && !!p.resultado
+  );
+}
+
+/**
+ * Lo que ve quien no es núcleo ni administradora: título, responsable,
+ * documentos de origen (con su link) y la conclusión final. Nada de pasos
+ * intermedios, notas ni gasto de IA.
+ */
+export function detalleParaLector(detalle: CorridaDetalle): CorridaDetalle | null {
+  const final = conclusionFinal(detalle);
+  if (!final) return null;
+  return {
+    ...detalle,
+    pasos: [{ ...final, notas: null, error: null }],
+    uso: { tokens: 0, tope: 0 },
+    puedeCoordinar: false,
+    vistaLector: true,
+  };
 }

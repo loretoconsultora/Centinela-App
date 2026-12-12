@@ -38,6 +38,7 @@ export async function POST(
     const textoPegado = form.get("texto");
 
     let nombre = nombreForm;
+    let origenUrl: string | null = null;
     let resultado: { texto: string; advertencia?: string };
     if (archivo && archivo.size > 0) {
       if (archivo.size > 4 * 1024 * 1024) {
@@ -50,6 +51,7 @@ export async function POST(
       resultado = await extraerDeArchivo(Buffer.from(await archivo.arrayBuffer()), archivo.name);
     } else if (typeof link === "string" && link.trim()) {
       nombre = nombre || link.trim();
+      origenUrl = link.trim().slice(0, 1000);
       resultado = await extraerDeLink(link.trim());
     } else if (typeof textoPegado === "string" && textoPegado.trim()) {
       nombre = nombre || "Texto pegado";
@@ -72,6 +74,7 @@ export async function POST(
       nombre: nombre.slice(0, 200),
       texto_extraido: resultado.texto,
       advertencia: resultado.advertencia ?? null,
+      origen_url: origenUrl,
       subido_por: ctx.sesion.user.id,
     });
     if (error) return NextResponse.json({ error: "No se pudo guardar el insumo." }, { status: 500 });
