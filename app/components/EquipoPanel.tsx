@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { ROL_LABEL, type PerfilEquipo } from "@/lib/roles";
 import { APPS, esApp, type AppId } from "@/lib/apps";
 
-// Vista de Administradora: quién tiene acceso y con qué rol.
-// Por ahora es de solo lectura; las altas y cambios se hacen en Supabase.
+// Matriz de accesos de la plataforma (persona × aplicación). Solo la ve la
+// administradora. Las altas de personas y los roles se siguen haciendo en Supabase.
 export function EquipoPanel() {
   const [equipo, setEquipo] = useState<PerfilEquipo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,13 +48,15 @@ export function EquipoPanel() {
   return (
     <section className="card card-lg p-6 sm:p-8">
       <div className="mb-4">
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">Equipo y accesos</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">Matriz de accesos</h2>
         <p className="text-sm text-foreground-muted mt-0.5">
-          Personas con acceso a la plataforma, el rol de cada una y las aplicaciones que tiene habilitadas (se cambian con las casillas).
+          Qué aplicaciones puede abrir cada persona. Marca o desmarca la casilla y se guarda al
+          instante. Las administradoras ven todas. Los roles de cada persona se muestran como
+          referencia.
         </p>
       </div>
 
-      {error && <p className="text-sm text-rojo">{error}</p>}
+      {error && <p className="text-sm text-rojo mb-3">{error}</p>}
       {!equipo && !error && <p className="text-sm text-foreground-muted">Cargando…</p>}
 
       {equipo && (
@@ -65,57 +67,56 @@ export function EquipoPanel() {
                 <th className="px-2 py-2 font-medium">Nombre</th>
                 <th className="px-2 py-2 font-medium">Correo</th>
                 <th className="px-2 py-2 font-medium">Roles</th>
-                <th className="px-2 py-2 font-medium">Aplicaciones</th>
+                {APPS.map((a) => (
+                  <th key={a.id} className="px-2 py-2 font-medium text-center">
+                    {a.nombre}
+                  </th>
+                ))}
                 <th className="px-2 py-2 font-medium">Estado</th>
               </tr>
             </thead>
             <tbody>
-              {equipo.map((p) => (
-                <tr key={p.email} className="border-t border-border align-top">
-                  <td className="px-2 py-2.5 text-foreground">{p.nombre ?? "—"}</td>
-                  <td className="px-2 py-2.5 text-foreground-muted">{p.email}</td>
-                  <td className="px-2 py-2.5">
-                    <div className="flex flex-wrap gap-1">
-                      {p.roles.map((r) => (
-                        <span
-                          key={r}
-                          className="rounded-full bg-surface border border-border px-2 py-0.5 text-xs text-foreground"
-                        >
-                          {ROL_LABEL[r]}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-2 py-2.5">
-                    {p.roles.includes("administradora") ? (
-                      <span className="text-xs text-foreground-muted">Todas</span>
-                    ) : (
-                      <div className="flex flex-col gap-1">
-                        {APPS.map((a) => (
-                          <label key={a.id} className="flex items-center gap-1.5 text-xs text-foreground">
-                            <input
-                              type="checkbox"
-                              checked={(p.apps ?? []).includes(a.id)}
-                              disabled={guardando === p.email}
-                              onChange={() => alternarApp(p, a.id)}
-                            />
-                            {a.nombre}
-                          </label>
+              {equipo.map((p) => {
+                const esAdminFila = p.roles.includes("administradora");
+                return (
+                  <tr key={p.email} className="border-t border-border align-top">
+                    <td className="px-2 py-2.5 text-foreground">{p.nombre ?? "—"}</td>
+                    <td className="px-2 py-2.5 text-foreground-muted">{p.email}</td>
+                    <td className="px-2 py-2.5">
+                      <div className="flex flex-wrap gap-1">
+                        {p.roles.map((r) => (
+                          <span
+                            key={r}
+                            className="rounded-full bg-surface border border-border px-2 py-0.5 text-xs text-foreground"
+                          >
+                            {ROL_LABEL[r]}
+                          </span>
                         ))}
                       </div>
-                    )}
-                  </td>
-                  <td className="px-2 py-2.5 text-xs">
-                    {!p.activo ? (
-                      <span className="text-rojo">Inactiva</span>
-                    ) : p.debe_cambiar_password ? (
-                      <span className="text-[#8a6d00]">Pendiente de cambiar contraseña</span>
-                    ) : (
-                      <span className="text-verde">Activa</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    {APPS.map((a) => (
+                      <td key={a.id} className="px-2 py-2.5 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`${a.nombre} para ${p.nombre ?? p.email}`}
+                          checked={esAdminFila || (p.apps ?? []).includes(a.id)}
+                          disabled={esAdminFila || guardando === p.email}
+                          onChange={() => alternarApp(p, a.id)}
+                        />
+                      </td>
+                    ))}
+                    <td className="px-2 py-2.5 text-xs">
+                      {!p.activo ? (
+                        <span className="text-rojo">Inactiva</span>
+                      ) : p.debe_cambiar_password ? (
+                        <span className="text-[#8a6d00]">Pendiente de cambiar contraseña</span>
+                      ) : (
+                        <span className="text-verde">Activa</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

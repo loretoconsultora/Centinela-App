@@ -38,6 +38,14 @@ export default function HomePage() {
                     conLogo={a.id === "centinela"}
                   />
                 ))}
+                {perfil.roles.includes("administradora") && (
+                  <TarjetaApp
+                    href="/accesos"
+                    nombre="Accesos"
+                    descripcion="Matriz de quién puede usar cada aplicación de la plataforma."
+                    estado="activa"
+                  />
+                )}
               </div>
             )}
           </>

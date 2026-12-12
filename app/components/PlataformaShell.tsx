@@ -107,6 +107,14 @@ export function PlataformaShell({ app, children }: Props) {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            {perfil.roles.includes("administradora") && (
+              <Link
+                href="/accesos"
+                className="text-sm text-foreground-muted hover:text-foreground transition"
+              >
+                Accesos
+              </Link>
+            )}
             {puedeUsarApp(perfil, "centinela") && perfil.roles.length > 0 && (
               <NotificacionesBell onAbrir={() => router.push("/centinela")} />
             )}

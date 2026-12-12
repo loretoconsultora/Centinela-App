@@ -353,7 +353,7 @@ export default function CentinelaPage() {
 
       <main className="max-w-6xl mx-auto px-6 py-10 flex flex-col gap-8">
         {seccion === "equipo" && vista !== "autora" ? (
-          <GestionEquipo key={vista} esAdmin={vista === "administradora"} />
+          <GestionEquipo key={vista} />
         ) : seccion === "gestion" ? (
           <GestionDocumentos key={vista} vista={vista} abrirId={docAbierto} onAbrirId={setDocAbierto} />
         ) : (

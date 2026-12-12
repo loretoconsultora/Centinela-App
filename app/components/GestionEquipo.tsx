@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import type { FilaEquipo } from "@/lib/documentos";
-import { EquipoPanel } from "./EquipoPanel";
 
 interface Datos {
   filas: FilaEquipo[];
@@ -14,7 +13,7 @@ const COL = "px-3 py-3 text-right tabular-nums";
 
 // Gestión del equipo: cuánto ha subido cada autora y cómo quedó, con alarma
 // cuando una autora acumula más de 3 documentos bloqueados.
-export function GestionEquipo({ esAdmin }: { esAdmin: boolean }) {
+export function GestionEquipo() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -142,7 +141,6 @@ export function GestionEquipo({ esAdmin }: { esAdmin: boolean }) {
         </section>
       )}
 
-      {esAdmin && <EquipoPanel />}
     </div>
   );
 }
