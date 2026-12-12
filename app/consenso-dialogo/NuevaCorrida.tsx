@@ -6,6 +6,7 @@ import type { Dimension } from "@/lib/consenso/tipos";
 
 type Modo = "link" | "archivo" | "texto";
 const LIMITE_ARCHIVO = 4 * 1024 * 1024;
+const OTRA = "__otra";
 
 const campo =
   "w-full rounded-[10px] border border-border bg-background px-3 py-2 text-sm text-foreground";
@@ -22,7 +23,9 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
 
   const [titulo, setTitulo] = useState("");
   const [dimensionId, setDimensionId] = useState("");
+  const [dimensionOtra, setDimensionOtra] = useState("");
   const [responsableId, setResponsableId] = useState("");
+  const [responsableOtro, setResponsableOtro] = useState("");
   const [tema, setTema] = useState("");
   const [pregunta, setPregunta] = useState("");
   const [profesionales, setProfesionales] = useState("");
@@ -54,7 +57,9 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
     (modo === "link" && link.trim().length > 10) ||
     (modo === "archivo" && !!archivo) ||
     (modo === "texto" && texto.trim().length > 20);
-  const puedeCrear = titulo.trim() && dimensionId && responsableId && hayDebate && !enviando;
+  const dimensionLista = dimensionId === OTRA ? dimensionOtra.trim().length > 2 : !!dimensionId;
+  const responsableListo = responsableId === OTRA ? responsableOtro.trim().length > 2 : !!responsableId;
+  const puedeCrear = titulo.trim() && dimensionLista && responsableListo && hayDebate && !enviando;
 
   async function crear(e: React.FormEvent) {
     e.preventDefault();
@@ -66,8 +71,10 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           titulo,
-          dimension_id: dimensionId,
-          responsable_id: responsableId,
+          dimension_id: dimensionId === OTRA ? "" : dimensionId,
+          dimension_otra: dimensionId === OTRA ? dimensionOtra : "",
+          responsable_id: responsableId === OTRA ? "" : responsableId,
+          responsable_otro: responsableId === OTRA ? responsableOtro : "",
           tema,
           pregunta_detonadora: pregunta,
           profesionales,
@@ -122,7 +129,18 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
                 {d.nombre}
               </option>
             ))}
+            <option value={OTRA}>Otra (escribirla)…</option>
           </select>
+          {dimensionId === OTRA && (
+            <input
+              className={campo}
+              value={dimensionOtra}
+              onChange={(e) => setDimensionOtra(e.target.value)}
+              placeholder="Nombre de la dimensión"
+              maxLength={200}
+              autoFocus
+            />
+          )}
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
           Responsable (firma el documento final) *
@@ -133,7 +151,18 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
                 {r.nombre}
               </option>
             ))}
+            <option value={OTRA}>Otra persona (escribir nombre)…</option>
           </select>
+          {responsableId === OTRA && (
+            <input
+              className={campo}
+              value={responsableOtro}
+              onChange={(e) => setResponsableOtro(e.target.value)}
+              placeholder="Nombre completo de quien firma"
+              maxLength={120}
+              autoFocus
+            />
+          )}
         </label>
       </div>
 

@@ -26,6 +26,7 @@ export async function GET() {
         (p.roles as string[]).includes("revisora_nucleo") ||
         (p.apps as string[]).includes("consenso_dialogo")
     )
+    .sort((a, b) => ((a.nombre ?? a.email) as string).localeCompare((b.nombre ?? b.email) as string, "es"))
     .map((p) => ({ id: p.id as string, nombre: (p.nombre as string | null) ?? (p.email as string) }));
   return NextResponse.json({
     dimensiones,

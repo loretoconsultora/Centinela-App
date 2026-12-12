@@ -9,6 +9,19 @@ export const MS_PASO_OBSOLETO = 6 * 60 * 1000;
 export async function cargarCorrida(admin: SupabaseClient, id: string) {
   const { data: corrida } = await admin.from("consenso_corridas").select("*").eq("id", id).maybeSingle();
   if (!corrida) return null;
+  // Dimensión escrita a mano (no está en la lista): se arma una a la medida.
+  if (!corrida.dimension_id) {
+    const otra: Dimension = {
+      id: "otra",
+      nombre: (corrida.dimension_otra as string | null) ?? "Otra dimensión",
+      parte: null,
+      pregunta_detonadora: null,
+      nota: null,
+      caso_especial: false,
+      orden: 99,
+    };
+    return { corrida: corrida as Corrida, dimension: otra };
+  }
   const { data: dimension } = await admin
     .from("consenso_dimensiones")
     .select("*")

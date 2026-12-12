@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sesionConsenso } from "@/lib/consenso/acceso";
 import { PASOS } from "@/lib/consenso/pasos";
-import type { CorridaResumen } from "@/lib/consenso/tipos";
+import type { CorridaResumen, EstatusCorrida } from "@/lib/consenso/tipos";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 
 // Lista de corridas.
@@ -12,7 +12,7 @@ export async function GET() {
 
   const { data: corridas, error } = await admin
     .from("consenso_corridas")
-    .select("id, titulo, dimension_id, responsable_nombre, estado, created_at, consenso_dimensiones(nombre)")
+    .select("id, titulo, dimension_id, dimension_otra, responsable_nombre, estado, created_at, consenso_dimensiones(nombre)")
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) {
@@ -36,16 +36,22 @@ export async function GET() {
 
   const resumen: CorridaResumen[] = visibles.map((c) => {
     const dim = c.consenso_dimensiones as unknown as { nombre: string } | null;
-    const aprobados = (pasos ?? []).filter(
-      (p) => p.corrida_id === c.id && p.estado === "aprobado" && !p.desactualizado && p.subpaso !== "1B"
-    ).length;
+    const suyos = (pasos ?? []).filter((p) => p.corrida_id === c.id);
+    const aprobados = suyos.filter((p) => p.estado === "aprobado" && !p.desactualizado && p.subpaso !== "1B").length;
+    // Completada = la conclusión final (9A) está aprobada y al día.
+    const estatus: EstatusCorrida = conConclusion.has(c.id as string)
+      ? "completada"
+      : suyos.some((p) => p.estado !== "pendiente")
+        ? "en_proceso"
+        : "sin_iniciar";
     return {
       id: c.id as string,
       titulo: c.titulo as string,
-      dimension_id: c.dimension_id as string,
-      dimension_nombre: dim?.nombre ?? (c.dimension_id as string),
+      dimension_id: (c.dimension_id as string | null) ?? null,
+      dimension_nombre: dim?.nombre ?? (c.dimension_otra as string | null) ?? "Otra dimensión",
       responsable_nombre: c.responsable_nombre as string,
       estado: c.estado as "en_curso" | "cerrada",
+      estatus,
       aprobados,
       total: PASOS.filter((p) => p.subpaso !== "1B").length,
       created_at: c.created_at as string,
@@ -72,21 +78,37 @@ export async function POST(request: NextRequest) {
   const texto = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   const titulo = texto(b.titulo, 200);
   const dimensionId = texto(b.dimension_id, 60);
+  const dimensionOtra = texto(b.dimension_otra, 200);
   const responsableId = texto(b.responsable_id, 60);
+  const responsableOtro = texto(b.responsable_otro, 120);
   if (!titulo) return NextResponse.json({ error: "Escribe el título de lo que se va a trabajar." }, { status: 400 });
-  if (!dimensionId) return NextResponse.json({ error: "Elige la dimensión." }, { status: 400 });
-  if (!responsableId) return NextResponse.json({ error: "Elige quién es la persona responsable (la que firma)." }, { status: 400 });
+  if (!dimensionId && !dimensionOtra) {
+    return NextResponse.json({ error: "Elige la dimensión o escribe cuál es." }, { status: 400 });
+  }
+  if (!responsableId && !responsableOtro) {
+    return NextResponse.json({ error: "Elige quién es la persona responsable (la que firma) o escribe su nombre." }, { status: 400 });
+  }
 
   const admin = crearClienteAdmin();
-  const { data: dim } = await admin.from("consenso_dimensiones").select("id, caso_especial").eq("id", dimensionId).maybeSingle();
-  if (!dim) return NextResponse.json({ error: "Dimensión no encontrada." }, { status: 400 });
-  const { data: resp } = await admin
-    .from("profiles")
-    .select("id, nombre, email")
-    .eq("id", responsableId)
-    .eq("activo", true)
-    .maybeSingle();
-  if (!resp) return NextResponse.json({ error: "La persona responsable no existe o está inactiva." }, { status: 400 });
+  let dim: { id: string; caso_especial: boolean } | null = null;
+  if (dimensionId) {
+    const { data } = await admin.from("consenso_dimensiones").select("id, caso_especial").eq("id", dimensionId).maybeSingle();
+    if (!data) return NextResponse.json({ error: "Dimensión no encontrada." }, { status: 400 });
+    dim = data as { id: string; caso_especial: boolean };
+  }
+  let resp: { id: string | null; nombre: string } | null = null;
+  if (responsableId) {
+    const { data } = await admin
+      .from("profiles")
+      .select("id, nombre, email")
+      .eq("id", responsableId)
+      .eq("activo", true)
+      .maybeSingle();
+    if (!data) return NextResponse.json({ error: "La persona responsable no existe o está inactiva." }, { status: 400 });
+    resp = { id: data.id as string, nombre: (data.nombre as string | null) ?? (data.email as string) };
+  } else {
+    resp = { id: null, nombre: responsableOtro };
+  }
 
   const contexto = {
     tema: texto(b.tema, 300),
@@ -97,12 +119,13 @@ export async function POST(request: NextRequest) {
   const { data, error } = await admin
     .from("consenso_corridas")
     .insert({
-      dimension_id: dim.id,
+      dimension_id: dim?.id ?? null,
+      dimension_otra: dim ? null : dimensionOtra,
       titulo,
       contexto,
-      caso_especial: !!dim.caso_especial,
+      caso_especial: !!dim?.caso_especial,
       responsable_id: resp.id,
-      responsable_nombre: (resp.nombre as string | null) ?? (resp.email as string),
+      responsable_nombre: resp.nombre,
       creada_por: ctx.sesion.user.id,
     })
     .select("id")

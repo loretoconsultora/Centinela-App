@@ -36,7 +36,9 @@ export interface ContextoCorrida {
 
 export interface Corrida {
   id: string;
-  dimension_id: string;
+  dimension_id: string | null;
+  /** Dimensión escrita a mano cuando no está en la lista. */
+  dimension_otra: string | null;
   titulo: string;
   contexto: ContextoCorrida;
   caso_especial: boolean;
@@ -86,13 +88,17 @@ export interface CorridaDetalle {
   vistaLector: boolean;
 }
 
+/** Estatus que se ve en el historial: sin iniciar, en proceso o completada. */
+export type EstatusCorrida = "sin_iniciar" | "en_proceso" | "completada";
+
 export interface CorridaResumen {
   id: string;
   titulo: string;
-  dimension_id: string;
+  dimension_id: string | null;
   dimension_nombre: string;
   responsable_nombre: string;
   estado: "en_curso" | "cerrada";
+  estatus: EstatusCorrida;
   aprobados: number;
   total: number;
   created_at: string;

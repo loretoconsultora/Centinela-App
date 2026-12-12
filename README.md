@@ -36,7 +36,7 @@ Copia `.env.example` a `.env.local` y completa:
 
 En Vercel: Project Settings → Environment Variables. Tras agregarlas hay que redeployar.
 
-La base de datos se prepara en orden con `supabase/01_schema.sql` (perfiles, roles, invitaciones y reglas RLS) y `supabase/02_gestion_documentos.sql` (historial de documentos y notificaciones), `03_comentarios_equipo.sql`, `04_plataforma_apps.sql` (acceso por aplicación) `05_consenso_dialogo.sql` (módulo de consenso y diálogo) y `06_consenso_origen.sql` (link de origen de cada documento de entrada). Todas se corren en orden en el SQL Editor. La lista de personas y la creación de cuentas contienen datos reales y no viven en el repo.
+La base de datos se prepara en orden con `supabase/01_schema.sql` (perfiles, roles, invitaciones y reglas RLS) y `supabase/02_gestion_documentos.sql` (historial de documentos y notificaciones), `03_comentarios_equipo.sql`, `04_plataforma_apps.sql` (acceso por aplicación) `05_consenso_dialogo.sql` (módulo de consenso y diálogo) `06_consenso_origen.sql` (link de origen de cada documento de entrada) y `07_consenso_otra_dimension.sql` (dimensión y responsable escritos a mano). Todas se corren en orden en el SQL Editor. La lista de personas y la creación de cuentas contienen datos reales y no viven en el repo.
 
 ## Desarrollo local
 
