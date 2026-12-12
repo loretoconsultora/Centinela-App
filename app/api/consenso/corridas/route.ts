@@ -1,0 +1,106 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { sesionConsenso } from "@/lib/consenso/acceso";
+import { PASOS } from "@/lib/consenso/pasos";
+import type { CorridaResumen } from "@/lib/consenso/tipos";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
+
+// Lista de corridas.
+export async function GET() {
+  const ctx = await sesionConsenso();
+  if ("error" in ctx) return ctx.error;
+  const admin = crearClienteAdmin();
+
+  const { data: corridas, error } = await admin
+    .from("consenso_corridas")
+    .select("id, titulo, dimension_id, responsable_nombre, estado, created_at, consenso_dimensiones(nombre)")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) {
+    return NextResponse.json(
+      { error: "No se pudo leer las corridas. ¿Ya se corrió el SQL 05 en Supabase?" },
+      { status: 500 }
+    );
+  }
+  const ids = (corridas ?? []).map((c) => c.id as string);
+  const { data: pasos } = ids.length
+    ? await admin.from("consenso_pasos").select("corrida_id, subpaso, estado, desactualizado").in("corrida_id", ids)
+    : { data: [] as { corrida_id: string; subpaso: string; estado: string; desactualizado: boolean }[] };
+
+  const resumen: CorridaResumen[] = (corridas ?? []).map((c) => {
+    const dim = c.consenso_dimensiones as unknown as { nombre: string } | null;
+    const aprobados = (pasos ?? []).filter(
+      (p) => p.corrida_id === c.id && p.estado === "aprobado" && !p.desactualizado && p.subpaso !== "1B"
+    ).length;
+    return {
+      id: c.id as string,
+      titulo: c.titulo as string,
+      dimension_id: c.dimension_id as string,
+      dimension_nombre: dim?.nombre ?? (c.dimension_id as string),
+      responsable_nombre: c.responsable_nombre as string,
+      estado: c.estado as "en_curso" | "cerrada",
+      aprobados,
+      total: PASOS.filter((p) => p.subpaso !== "1B").length,
+      created_at: c.created_at as string,
+    };
+  });
+  return NextResponse.json({ corridas: resumen, puedeCoordinar: ctx.puedeCoordinar });
+}
+
+// Crea una corrida. Título, dimensión y responsable son obligatorios: el
+// responsable es quien firma el documento final.
+export async function POST(request: NextRequest) {
+  const ctx = await sesionConsenso();
+  if ("error" in ctx) return ctx.error;
+  if (!ctx.puedeCoordinar) {
+    return NextResponse.json({ error: "Solo la coordinación puede crear corridas." }, { status: 403 });
+  }
+
+  let b: Record<string, unknown>;
+  try {
+    b = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Petición inválida." }, { status: 400 });
+  }
+  const texto = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const titulo = texto(b.titulo, 200);
+  const dimensionId = texto(b.dimension_id, 60);
+  const responsableId = texto(b.responsable_id, 60);
+  if (!titulo) return NextResponse.json({ error: "Escribe el título de lo que se va a trabajar." }, { status: 400 });
+  if (!dimensionId) return NextResponse.json({ error: "Elige la dimensión." }, { status: 400 });
+  if (!responsableId) return NextResponse.json({ error: "Elige quién es la persona responsable (la que firma)." }, { status: 400 });
+
+  const admin = crearClienteAdmin();
+  const { data: dim } = await admin.from("consenso_dimensiones").select("id, caso_especial").eq("id", dimensionId).maybeSingle();
+  if (!dim) return NextResponse.json({ error: "Dimensión no encontrada." }, { status: 400 });
+  const { data: resp } = await admin
+    .from("profiles")
+    .select("id, nombre, email")
+    .eq("id", responsableId)
+    .eq("activo", true)
+    .maybeSingle();
+  if (!resp) return NextResponse.json({ error: "La persona responsable no existe o está inactiva." }, { status: 400 });
+
+  const contexto = {
+    tema: texto(b.tema, 300),
+    pregunta_detonadora: texto(b.pregunta_detonadora, 1000),
+    profesionales: texto(b.profesionales, 1000),
+    decisiones_cerradas: texto(b.decisiones_cerradas, 8000),
+  };
+  const { data, error } = await admin
+    .from("consenso_corridas")
+    .insert({
+      dimension_id: dim.id,
+      titulo,
+      contexto,
+      caso_especial: !!dim.caso_especial,
+      responsable_id: resp.id,
+      responsable_nombre: (resp.nombre as string | null) ?? (resp.email as string),
+      creada_por: ctx.sesion.user.id,
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    return NextResponse.json({ error: "No se pudo crear la corrida." }, { status: 500 });
+  }
+  return NextResponse.json({ id: data.id });
+}

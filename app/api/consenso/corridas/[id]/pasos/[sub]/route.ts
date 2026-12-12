@@ -1,0 +1,97 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { sesionConsenso, UUID_RE } from "@/lib/consenso/acceso";
+import { marcarSiguientesDesactualizados } from "@/lib/consenso/datos";
+import { PASOS_POR_ID, esSubpaso } from "@/lib/consenso/pasos";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
+
+// Edita el resultado o las notas de un paso, lo aprueba o lo reabre.
+// Cuerpo: { resultado?: string, notas?: string, accion?: "aprobar" | "reabrir" }
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string; sub: string }> }
+) {
+  const ctx = await sesionConsenso();
+  if ("error" in ctx) return ctx.error;
+  if (!ctx.puedeCoordinar) {
+    return NextResponse.json({ error: "Solo la coordinación puede modificar los pasos." }, { status: 403 });
+  }
+  const { id, sub } = await params;
+  if (!UUID_RE.test(id) || !esSubpaso(sub)) {
+    return NextResponse.json({ error: "Paso no encontrado." }, { status: 404 });
+  }
+  let b: { resultado?: unknown; notas?: unknown; accion?: unknown };
+  try {
+    b = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Petición inválida." }, { status: 400 });
+  }
+
+  const admin = crearClienteAdmin();
+  const { data: paso } = await admin
+    .from("consenso_pasos")
+    .select("*")
+    .eq("corrida_id", id)
+    .eq("subpaso", sub)
+    .maybeSingle();
+  if (!paso) return NextResponse.json({ error: "Este paso todavía no se ha corrido." }, { status: 404 });
+  if (paso.estado === "corriendo") {
+    return NextResponse.json({ error: "El paso se está corriendo. Espera a que termine." }, { status: 409 });
+  }
+
+  const cambios: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  let invalidarSiguientes = false;
+
+  if (typeof b.notas === "string") cambios.notas = b.notas.slice(0, 20000);
+
+  if (typeof b.resultado === "string") {
+    const nuevo = b.resultado.slice(0, 400000);
+    if (nuevo.trim().length === 0) {
+      return NextResponse.json({ error: "El resultado no puede quedar vacío." }, { status: 400 });
+    }
+    if (nuevo !== paso.resultado) {
+      cambios.resultado = nuevo;
+      cambios.truncado = false; // quien edita a mano se hace cargo del contenido
+      if (paso.estado === "aprobado") cambios.estado = "por_revisar";
+      invalidarSiguientes = true;
+    }
+  }
+
+  if (b.accion === "aprobar") {
+    const resultadoFinal = (cambios.resultado as string | undefined) ?? paso.resultado;
+    if (!resultadoFinal) return NextResponse.json({ error: "No hay resultado que aprobar." }, { status: 400 });
+    if ((cambios.truncado ?? paso.truncado) === true) {
+      return NextResponse.json(
+        { error: "El resultado se cortó por longitud. Vuelve a correr el paso o complétalo a mano antes de aprobar." },
+        { status: 400 }
+      );
+    }
+    const { data: previos } = await admin
+      .from("consenso_pasos")
+      .select("subpaso, estado, desactualizado")
+      .eq("corrida_id", id)
+      .in("subpaso", PASOS_POR_ID[sub].requiere);
+    for (const req of PASOS_POR_ID[sub].requiere) {
+      const p = (previos ?? []).find((x) => x.subpaso === req);
+      if (!p || p.estado !== "aprobado" || p.desactualizado) {
+        return NextResponse.json(
+          { error: `Primero hay que aprobar el paso ${req} (${PASOS_POR_ID[req].titulo}).` },
+          { status: 409 }
+        );
+      }
+    }
+    cambios.estado = "aprobado";
+    cambios.desactualizado = false;
+    cambios.revisado_por = ctx.sesion.user.id;
+    cambios.revisado_en = new Date().toISOString();
+  } else if (b.accion === "reabrir") {
+    if (paso.estado === "aprobado") {
+      cambios.estado = "por_revisar";
+      invalidarSiguientes = true;
+    }
+  }
+
+  const { error } = await admin.from("consenso_pasos").update(cambios).eq("id", paso.id);
+  if (error) return NextResponse.json({ error: "No se pudo guardar el cambio." }, { status: 500 });
+  if (invalidarSiguientes) await marcarSiguientesDesactualizados(admin, id, sub);
+  return NextResponse.json({ ok: true });
+}

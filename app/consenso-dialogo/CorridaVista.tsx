@@ -1,0 +1,131 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { PlataformaShell } from "@/app/components/PlataformaShell";
+import { InsumosPanel } from "@/app/consenso-dialogo/InsumosPanel";
+import { PanelPaso } from "@/app/consenso-dialogo/PanelPaso";
+import { PESTANAS } from "@/lib/consenso/pasos";
+import type { CorridaDetalle } from "@/lib/consenso/tipos";
+
+const PESTANAS_PROXIMAS = [
+  { numero: 6, titulo: "Transcripción" },
+  { numero: 7, titulo: "Prellenado" },
+  { numero: 8, titulo: "Revisión" },
+  { numero: 9, titulo: "Final" },
+];
+
+function Contenido({ id }: { id: string }) {
+  const aviso = useSearchParams().get("aviso");
+  const [detalle, setDetalle] = useState<CorridaDetalle | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pestana, setPestana] = useState(1);
+
+  const cargar = useCallback(() => {
+    fetch(`/api/consenso/corridas/${id}`)
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) setError(data.error || "No se pudo cargar la corrida.");
+        else setDetalle(data);
+      })
+      .catch(() => setError("Error de conexión."));
+  }, [id]);
+  useEffect(cargar, [cargar]);
+
+  // Si un paso sigue corriendo (por ejemplo, tras recargar), se consulta cada 5 s.
+  const hayCorriendo = !!detalle?.pasos.some((p) => p.estado === "corriendo" && !p.obsoleto);
+  useEffect(() => {
+    if (!hayCorriendo) return;
+    const t = setInterval(cargar, 5000);
+    return () => clearInterval(t);
+  }, [hayCorriendo, cargar]);
+
+  if (error) return <p className="text-sm text-rojo">{error}</p>;
+  if (!detalle) return <p className="text-sm text-foreground-muted">Cargando…</p>;
+
+  const { corrida, dimension, uso } = detalle;
+  const pctUso = Math.round((uso.tokens / uso.tope) * 100);
+  const aprobado = (sub: string) =>
+    detalle.pasos.some((p) => p.subpaso === sub && p.estado === "aprobado" && !p.desactualizado);
+  const actual = PESTANAS.find((p) => p.numero === pestana) ?? PESTANAS[0];
+  const hayPlaneacion = detalle.insumos.some((i) => i.tipo === "planeacion_macro");
+
+  return (
+    <>
+      <div>
+        <Link href="/consenso-dialogo" className="text-xs text-foreground-muted hover:text-foreground">
+          ← Todas las corridas
+        </Link>
+        <p className="text-xs text-foreground-muted mt-3">{dimension.nombre}</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{corrida.titulo}</h1>
+        <p className="text-sm text-foreground-muted mt-1">
+          Responsable (firma): <span className="text-foreground">{corrida.responsable_nombre}</span>
+        </p>
+        {detalle.puedeCoordinar && (
+          <p className={`text-xs mt-1 ${pctUso >= 80 ? "text-rojo" : "text-foreground-muted"}`}>
+            Uso de IA de esta corrida: {uso.tokens.toLocaleString("es-MX")} de {uso.tope.toLocaleString("es-MX")} tokens ({pctUso}%)
+            {pctUso >= 80 ? " · cerca del tope" : ""}
+          </p>
+        )}
+      </div>
+
+      {aviso && <p className="text-sm text-rojo">{aviso} Carga el documento de debate aquí abajo para continuar.</p>}
+
+      <InsumosPanel detalle={detalle} onCambio={cargar} />
+
+      <nav aria-label="Pasos" className="flex gap-1 overflow-x-auto border-b border-border -mb-2">
+        {PESTANAS.map((p) => {
+          const hecho = p.pasos.filter((s) => s !== "1B").every((s) => aprobado(s));
+          return (
+            <button
+              key={p.numero}
+              onClick={() => setPestana(p.numero)}
+              aria-current={pestana === p.numero ? "page" : undefined}
+              className={`whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium transition ${
+                pestana === p.numero
+                  ? "border-foreground text-foreground"
+                  : "border-transparent text-foreground-muted hover:text-foreground"
+              }`}
+            >
+              {p.numero} {p.titulo} {hecho ? <span className="text-verde">✔</span> : null}
+            </button>
+          );
+        })}
+        {PESTANAS_PROXIMAS.map((p) => (
+          <span
+            key={p.numero}
+            title="Disponible en la siguiente etapa"
+            className="whitespace-nowrap border-b-2 border-transparent px-3 pb-2.5 pt-1 text-sm text-foreground-muted opacity-50"
+          >
+            {p.numero} {p.titulo}
+          </span>
+        ))}
+      </nav>
+
+      <div className="flex flex-col gap-6">
+        {actual.pasos.map((sub) => {
+          if (sub === "1B" && !hayPlaneacion) {
+            return (
+              <p key={sub} className="text-sm text-foreground-muted">
+                Para verificar los tópicos contra la planeación macro (paso 1B), carga la planeación
+                macro y, si los tienes, los ejes transversales.
+              </p>
+            );
+          }
+          return <PanelPaso key={sub} detalle={detalle} subpaso={sub} onCambio={cargar} />;
+        })}
+        {actual.numero === 1 && (
+          <p className="text-xs text-foreground-muted">
+            Antes de aprobar el paso 1A, ajusta la lista con «Editar» (une, separa, agrega o quita
+            tópicos). La lista aprobada es la que usa el paso 2.
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function CorridaVista({ id }: { id: string }) {
+  return <PlataformaShell app="consenso_dialogo">{() => <Contenido id={id} />}</PlataformaShell>;
+}

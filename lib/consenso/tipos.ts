@@ -1,0 +1,95 @@
+// Tipos compartidos entre el servidor y las pantallas del módulo de consenso.
+
+export type TipoInsumo =
+  | "debate"
+  | "planeacion_macro"
+  | "ejes_transversales"
+  | "transcripcion"
+  | "notas_manuales";
+
+export const TIPO_INSUMO_LABEL: Record<TipoInsumo, string> = {
+  debate: "Documento de debate",
+  planeacion_macro: "Planeación macro",
+  ejes_transversales: "Ejes transversales",
+  transcripcion: "Transcripción de la reunión",
+  notas_manuales: "Notas manuales",
+};
+
+export type EstadoPaso = "pendiente" | "corriendo" | "por_revisar" | "aprobado";
+
+export interface Dimension {
+  id: string;
+  nombre: string;
+  parte: number | null;
+  pregunta_detonadora: string | null;
+  nota: string | null;
+  caso_especial: boolean;
+  orden: number;
+}
+
+export interface ContextoCorrida {
+  tema?: string;
+  pregunta_detonadora?: string;
+  profesionales?: string;
+  decisiones_cerradas?: string;
+}
+
+export interface Corrida {
+  id: string;
+  dimension_id: string;
+  titulo: string;
+  contexto: ContextoCorrida;
+  caso_especial: boolean;
+  responsable_id: string | null;
+  responsable_nombre: string;
+  estado: "en_curso" | "cerrada";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InsumoResumen {
+  id: string;
+  tipo: TipoInsumo;
+  nombre: string;
+  caracteres: number;
+  advertencia: string | null;
+  created_at: string;
+}
+
+export interface PasoGuardado {
+  subpaso: string;
+  numero: number;
+  resultado: string | null;
+  notas: string | null;
+  estado: EstadoPaso;
+  truncado: boolean;
+  desactualizado: boolean;
+  /** Seguía «corriendo» hace demasiado: se puede volver a correr. */
+  obsoleto: boolean;
+  error: string | null;
+  tokens_entrada: number;
+  tokens_salida: number;
+  revisado_en: string | null;
+  updated_at: string;
+}
+
+export interface CorridaDetalle {
+  corrida: Corrida;
+  dimension: Dimension;
+  insumos: InsumoResumen[];
+  pasos: PasoGuardado[];
+  uso: { tokens: number; tope: number };
+  puedeCoordinar: boolean;
+}
+
+export interface CorridaResumen {
+  id: string;
+  titulo: string;
+  dimension_id: string;
+  dimension_nombre: string;
+  responsable_nombre: string;
+  estado: "en_curso" | "cerrada";
+  aprobados: number;
+  total: number;
+  created_at: string;
+}

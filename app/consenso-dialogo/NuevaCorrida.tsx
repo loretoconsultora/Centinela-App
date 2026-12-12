@@ -1,0 +1,250 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { Dimension } from "@/lib/consenso/tipos";
+
+type Modo = "link" | "archivo" | "texto";
+const LIMITE_ARCHIVO = 4 * 1024 * 1024;
+
+const campo =
+  "w-full rounded-[10px] border border-border bg-background px-3 py-2 text-sm text-foreground";
+
+// Formulario de «Nueva corrida». Antes de poder correr nada hay que dar el
+// título, la dimensión, la persona responsable (que firma) y el documento de
+// debate (link de Drive, archivo o texto).
+export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
+  const router = useRouter();
+  const [dimensiones, setDimensiones] = useState<Dimension[]>([]);
+  const [responsables, setResponsables] = useState<{ id: string; nombre: string }[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  const [titulo, setTitulo] = useState("");
+  const [dimensionId, setDimensionId] = useState("");
+  const [responsableId, setResponsableId] = useState("");
+  const [tema, setTema] = useState("");
+  const [pregunta, setPregunta] = useState("");
+  const [profesionales, setProfesionales] = useState("");
+  const [decisiones, setDecisiones] = useState("");
+  const [modo, setModo] = useState<Modo>("link");
+  const [link, setLink] = useState("");
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const [texto, setTexto] = useState("");
+
+  useEffect(() => {
+    fetch("/api/consenso/dimensiones")
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) return setError(data.error || "No se pudo cargar el formulario.");
+        setDimensiones(data.dimensiones);
+        setResponsables(data.responsables);
+        if (data.responsables.some((r: { id: string }) => r.id === data.yo)) setResponsableId(data.yo);
+      })
+      .catch(() => setError("Error de conexión."));
+  }, []);
+
+  function elegirDimension(id: string) {
+    setDimensionId(id);
+    const d = dimensiones.find((x) => x.id === id);
+    setPregunta(d?.pregunta_detonadora ?? "");
+  }
+
+  const hayDebate =
+    (modo === "link" && link.trim().length > 10) ||
+    (modo === "archivo" && !!archivo) ||
+    (modo === "texto" && texto.trim().length > 20);
+  const puedeCrear = titulo.trim() && dimensionId && responsableId && hayDebate && !enviando;
+
+  async function crear(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setEnviando(true);
+    try {
+      const res = await fetch("/api/consenso/corridas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          titulo,
+          dimension_id: dimensionId,
+          responsable_id: responsableId,
+          tema,
+          pregunta_detonadora: pregunta,
+          profesionales,
+          decisiones_cerradas: decisiones,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return setError(data.error || "No se pudo crear la corrida.");
+
+      const form = new FormData();
+      form.set("tipo", "debate");
+      if (modo === "link") form.set("link", link.trim());
+      if (modo === "archivo" && archivo) form.set("archivo", archivo);
+      if (modo === "texto") form.set("texto", texto);
+      const up = await fetch(`/api/consenso/corridas/${data.id}/insumos`, { method: "POST", body: form });
+      if (!up.ok) {
+        const d = await up.json().catch(() => ({}));
+        // La corrida ya existe: se abre para reintentar la carga del documento.
+        router.push(`/consenso-dialogo/${data.id}?aviso=${encodeURIComponent(d.error || "No se pudo leer el documento de debate.")}`);
+        return;
+      }
+      router.push(`/consenso-dialogo/${data.id}`);
+    } catch {
+      setError("No se pudo conectar con el servidor.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={crear} className="card card-lg p-6 sm:p-8 flex flex-col gap-5 max-w-3xl">
+      <h2 className="text-lg font-semibold tracking-tight text-foreground">Nueva corrida</h2>
+
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+        Título de lo que se está trabajando *
+        <input
+          className={campo}
+          value={titulo}
+          onChange={(e) => setTitulo(e.target.value)}
+          placeholder="Ej.: Dimensión conceptual · Debate de inclusión, parte 1"
+          maxLength={200}
+        />
+      </label>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+          Dimensión *
+          <select className={campo} value={dimensionId} onChange={(e) => elegirDimension(e.target.value)}>
+            <option value="">Elige…</option>
+            {dimensiones.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+          Responsable (firma el documento final) *
+          <select className={campo} value={responsableId} onChange={(e) => setResponsableId(e.target.value)}>
+            <option value="">Elige…</option>
+            {responsables.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-sm font-medium text-foreground">
+          Documento de debate (la tabla donde el equipo aporta) *
+        </legend>
+        <div className="flex gap-1 rounded-full bg-surface border border-border p-1 self-start">
+          {(
+            [
+              ["link", "Link de Drive (recomendado)"],
+              ["archivo", "Subir archivo"],
+              ["texto", "Pegar texto"],
+            ] as [Modo, string][]
+          ).map(([m, etiqueta]) => (
+            <button
+              type="button"
+              key={m}
+              onClick={() => setModo(m)}
+              className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                modo === m ? "bg-foreground text-white" : "text-foreground-muted hover:text-foreground"
+              }`}
+            >
+              {etiqueta}
+            </button>
+          ))}
+        </div>
+        {modo === "link" && (
+          <>
+            <input
+              className={campo}
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="https://docs.google.com/document/d/…"
+            />
+            <p className="text-xs text-foreground-muted">
+              El documento debe estar compartido como «cualquier persona con el link puede ver».
+            </p>
+          </>
+        )}
+        {modo === "archivo" && (
+          <>
+            <input
+              type="file"
+              accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.md"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                if (f && f.size > LIMITE_ARCHIVO) {
+                  setArchivo(null);
+                  setError("El archivo pesa más de 4 MB. Usa el link de Drive o pega el texto.");
+                } else {
+                  setError(null);
+                  setArchivo(f);
+                }
+              }}
+              className="text-sm"
+            />
+            <p className="text-xs text-foreground-muted">PDF, Word (.docx), Excel o CSV, hasta 4 MB.</p>
+          </>
+        )}
+        {modo === "texto" && (
+          <textarea
+            className={`${campo} min-h-40`}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder="Pega aquí el contenido de la tabla de debate"
+          />
+        )}
+      </fieldset>
+
+      <details className="rounded-[10px] border border-border p-4">
+        <summary className="cursor-pointer text-sm font-medium text-foreground">
+          Contexto de la corrida (opcional, mejora los resultados)
+        </summary>
+        <div className="mt-4 flex flex-col gap-4">
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+            Tema del debate
+            <input className={campo} value={tema} onChange={(e) => setTema(e.target.value)} placeholder="Ej.: inclusión en el aula" />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+            Pregunta detonadora
+            <textarea className={`${campo} min-h-16`} value={pregunta} onChange={(e) => setPregunta(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+            Profesionales que participaron
+            <input className={campo} value={profesionales} onChange={(e) => setProfesionales(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+            Decisiones ya cerradas en dimensiones anteriores
+            <textarea className={`${campo} min-h-24`} value={decisiones} onChange={(e) => setDecisiones(e.target.value)} />
+          </label>
+        </div>
+      </details>
+
+      {error && <p className="text-sm text-rojo">{error}</p>}
+      <div className="flex gap-3">
+        <button
+          type="submit"
+          disabled={!puedeCrear}
+          className="rounded-[10px] bg-foreground px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+        >
+          {enviando ? "Creando y leyendo el documento…" : "Crear corrida"}
+        </button>
+        <button
+          type="button"
+          onClick={onCancelar}
+          className="rounded-[10px] border border-border px-4 py-2 text-sm text-foreground-muted hover:text-foreground"
+        >
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}

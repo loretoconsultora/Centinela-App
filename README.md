@@ -1,3 +1,14 @@
+# Plataforma de trabajo · Venezuela, Tierra de Gracia
+
+Una sola plataforma, con un solo acceso (Supabase Auth) y un home de aplicaciones (`lib/apps.ts`):
+
+- **Centinela** (`/centinela`): revisión de alineación curricular, descrita abajo.
+- **Metodología Transversal, Consenso y Diálogo** (`/consenso-dialogo`): corre por dimensión el proceso de 9 pasos que convierte el debate del equipo en una decisión redactada. Etapa actual: pasos 1 a 5 (corridas, insumos por link de Drive o archivo, compuertas con aprobación, pestañas, notas manuales). Los prompts exactos viven en `lib/consenso/prompts.ts`.
+- **Sistemas** (`/sistemas`): los sistemas de VTG que ya corren o están en desarrollo (`lib/sistemas.ts`).
+- **Accesos** (`/accesos`, solo administradoras): matriz de personas por aplicación.
+
+El acceso por aplicación se guarda en `profiles.apps`; las administradoras ven todas.
+
 # Centinela
 
 Herramienta de revisión de alineación curricular para el proyecto educativo **Venezuela Tierra de Gracia (VTG)**. Sube un documento (plan de área, núcleo curricular, programa) y Centinela lo califica contra la rúbrica oficial v3:
@@ -20,10 +31,12 @@ Copia `.env.example` a `.env.local` y completa:
 | `SUPABASE_SECRET_KEY` | Sí | Clave secreta (`sb_secret_…`), solo servidor. Nunca con prefijo `NEXT_PUBLIC_`. |
 | `CENTINELA_PASSWORD_INICIAL` | No | Contraseña inicial compartida; si se define, no se permite reutilizarla al cambiarla. |
 | `CENTINELA_MODEL` | No | Modelo de Claude a usar (por defecto `claude-opus-5-5`). |
+| `CONSENSO_MODEL` | No | Modelo para el módulo de consenso y diálogo; si no se define, usa `CENTINELA_MODEL`. |
+| `CONSENSO_MAX_TOKENS_POR_CORRIDA` | No | Tope de tokens (entrada + salida) por corrida; por defecto 3,000,000. |
 
 En Vercel: Project Settings → Environment Variables. Tras agregarlas hay que redeployar.
 
-La base de datos se prepara en orden con `supabase/01_schema.sql` (perfiles, roles, invitaciones y reglas RLS) y `supabase/02_gestion_documentos.sql` (historial de documentos y notificaciones). La lista de personas y la creación de cuentas contienen datos reales y no viven en el repo.
+La base de datos se prepara en orden con `supabase/01_schema.sql` (perfiles, roles, invitaciones y reglas RLS) y `supabase/02_gestion_documentos.sql` (historial de documentos y notificaciones), `03_comentarios_equipo.sql`, `04_plataforma_apps.sql` (acceso por aplicación) y `05_consenso_dialogo.sql` (módulo de consenso y diálogo). Todas se corren en orden en el SQL Editor. La lista de personas y la creación de cuentas contienen datos reales y no viven en el repo.
 
 ## Desarrollo local
 

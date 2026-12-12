@@ -140,3 +140,14 @@ body {
     opacity: 0.5;
   }
 }
+
+/* Resultados en markdown del módulo de consenso (tablas legibles). */
+.md-resultado { font-size: 0.875rem; line-height: 1.55; color: var(--foreground); overflow-x: auto; }
+.md-resultado h1, .md-resultado h2, .md-resultado h3, .md-resultado h4 { font-weight: 600; margin: 1.1em 0 0.4em; }
+.md-resultado h1 { font-size: 1.15rem; } .md-resultado h2 { font-size: 1.05rem; } .md-resultado h3, .md-resultado h4 { font-size: 0.95rem; }
+.md-resultado p { margin: 0.5em 0; }
+.md-resultado ul, .md-resultado ol { margin: 0.5em 0; padding-left: 1.25rem; }
+.md-resultado ul { list-style: disc; } .md-resultado ol { list-style: decimal; }
+.md-resultado table { border-collapse: collapse; width: 100%; margin: 0.75em 0; font-size: 0.8rem; }
+.md-resultado th, .md-resultado td { border: 1px solid var(--border); padding: 0.35rem 0.5rem; vertical-align: top; text-align: left; }
+.md-resultado th { background: var(--surface); font-weight: 600; }
