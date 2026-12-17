@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { PASOS_POR_ID, topeTokens, type Subpaso } from "./pasos";
-import type { Corrida, CorridaDetalle, Dimension, InsumoResumen, PasoGuardado } from "./tipos";
+import { PASOS_POR_ID, partesDe11, topeTokens, type Subpaso } from "./pasos";
+import type { Comentario, Corrida, CorridaDetalle, Dimension, InsumoResumen, PasoGuardado } from "./tipos";
 
 // Un paso que lleva «corriendo» más de esto se considera caído y se puede repetir.
 export const MS_PASO_OBSOLETO = 6 * 60 * 1000;
@@ -30,6 +30,33 @@ export async function cargarCorrida(admin: SupabaseClient, id: string) {
   return { corrida: corrida as Corrida, dimension: dimension as Dimension };
 }
 
+/**
+ * El paso 10 (comentarios del equipo) no se corre: existe desde que el borrador
+ * (9A) está aprobado y queda «por revisar» (abierto) hasta que se cierran los
+ * comentarios. Si todavía no tiene fila, se crea.
+ */
+export async function asegurarPaso10(admin: SupabaseClient, corridaId: string) {
+  const { data } = await admin
+    .from("consenso_pasos")
+    .select("subpaso, estado, desactualizado")
+    .eq("corrida_id", corridaId)
+    .in("subpaso", ["9A", "10"]);
+  const nueve = (data ?? []).find((p) => p.subpaso === "9A");
+  const diez = (data ?? []).find((p) => p.subpaso === "10");
+  if (diez || !nueve || nueve.estado !== "aprobado" || nueve.desactualizado) return;
+  await admin.from("consenso_pasos").upsert(
+    {
+      corrida_id: corridaId,
+      subpaso: "10",
+      numero: 10,
+      estado: "por_revisar",
+      resultado: "Ronda de comentarios del equipo",
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "corrida_id,subpaso", ignoreDuplicates: true }
+  );
+}
+
 export async function cargarDetalle(
   admin: SupabaseClient,
   id: string,
@@ -37,15 +64,29 @@ export async function cargarDetalle(
 ): Promise<CorridaDetalle | null> {
   const base = await cargarCorrida(admin, id);
   if (!base) return null;
+  await asegurarPaso10(admin, id);
 
-  const [{ data: insumos }, { data: pasos }] = await Promise.all([
+  const [{ data: insumos }, { data: pasos }, { data: comentarios }] = await Promise.all([
     admin
       .from("consenso_insumos")
       .select("id, tipo, nombre, texto_extraido, origen_url, advertencia, created_at")
       .eq("corrida_id", id)
       .order("created_at"),
     admin.from("consenso_pasos").select("*").eq("corrida_id", id),
+    admin
+      .from("consenso_comentarios")
+      .select("id, autor_id, autor_nombre, origen, seccion, texto, archivo_nombre, decision, decision_texto, created_at")
+      .eq("corrida_id", id)
+      .order("created_at"),
   ]);
+  const revisoresIds = (base.corrida.revisores ?? []) as string[];
+  const { data: perfilesRev } = revisoresIds.length
+    ? await admin.from("profiles").select("id, nombre, email").in("id", revisoresIds)
+    : { data: [] as { id: string; nombre: string | null; email: string }[] };
+  const revisores = revisoresIds.map((rid) => {
+    const p = (perfilesRev ?? []).find((x) => x.id === rid);
+    return { id: rid, nombre: p ? (p.nombre ?? p.email) : "Persona sin cuenta activa" };
+  });
 
   const ahora = Date.now();
   const pasosOut: PasoGuardado[] = (pasos ?? []).map((p) => ({
@@ -81,6 +122,10 @@ export async function cargarDetalle(
     uso: { tokens, tope: topeTokens(process.env.CONSENSO_MAX_TOKENS_POR_CORRIDA) },
     puedeCoordinar,
     vistaLector: false,
+    esRevisor: false,
+    tipologia: base.corrida.tipologia ?? "A",
+    revisores,
+    comentarios: (comentarios ?? []) as Comentario[],
   };
 }
 
@@ -113,26 +158,47 @@ export async function marcarSiguientesDesactualizados(
   }
 }
 
-/** ¿La corrida ya tiene conclusión final (paso 9A aprobado y al día)? */
+const vigente = (p: PasoGuardado | undefined) =>
+  !!p && p.estado === "aprobado" && !p.desactualizado && !!p.resultado;
+
+/** Borrador (9A) aprobado y al día: lo que se comparte con el equipo para comentar. */
+export function borradorAprobado(detalle: CorridaDetalle): PasoGuardado | undefined {
+  const p = detalle.pasos.find((x) => x.subpaso === "9A");
+  return vigente(p) ? p : undefined;
+}
+
+/**
+ * Conclusión final de la corrida: la versión corregida (paso 11) aprobada y al
+ * día. Con ella la corrida queda «Completada».
+ */
 export function conclusionFinal(detalle: CorridaDetalle): PasoGuardado | undefined {
-  return detalle.pasos.find(
-    (p) => p.subpaso === "9A" && p.estado === "aprobado" && !p.desactualizado && !!p.resultado
-  );
+  const p = detalle.pasos.find((x) => x.subpaso === "11");
+  return vigente(p) ? p : undefined;
 }
 
 /**
  * Lo que ve quien no es núcleo ni administradora: título, responsable,
- * documentos de origen (con su link) y la conclusión final. Nada de pasos
- * intermedios, notas ni gasto de IA.
+ * documentos de origen (con su link) y, según el caso, la versión corregida
+ * final o —solo si fue elegida como revisora— el borrador para comentar y sus
+ * propios comentarios. Nada de pasos intermedios, notas ni gasto de IA.
  */
-export function detalleParaLector(detalle: CorridaDetalle): CorridaDetalle | null {
+export function detalleParaLector(detalle: CorridaDetalle, usuarioId: string): CorridaDetalle | null {
+  const esRevisor = detalle.revisores.some((r) => r.id === usuarioId);
   const final = conclusionFinal(detalle);
-  if (!final) return null;
+  const borrador = esRevisor ? borradorAprobado(detalle) : undefined;
+  if (!final && !borrador) return null;
+  const paso = final
+    ? { ...final, resultado: partesDe11(final.resultado).version, notas: null, error: null }
+    : { ...borrador!, notas: null, error: null };
   return {
     ...detalle,
-    pasos: [{ ...final, notas: null, error: null }],
+    pasos: [paso],
     uso: { tokens: 0, tope: 0 },
     puedeCoordinar: false,
     vistaLector: true,
+    modoLector: final ? "final" : "borrador",
+    esRevisor,
+    revisores: [],
+    comentarios: detalle.comentarios.filter((c) => c.autor_id === usuarioId),
   };
 }

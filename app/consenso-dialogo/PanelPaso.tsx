@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Markdown } from "@/app/components/Markdown";
 import { CargandoPaso } from "@/app/consenso-dialogo/CargandoPaso";
-import { PASOS_POR_ID, disponibilidad, type Subpaso } from "@/lib/consenso/pasos";
+import { PASOS_POR_ID, disponibilidad, partesDe11, type Subpaso } from "@/lib/consenso/pasos";
 import type { CorridaDetalle, PasoGuardado } from "@/lib/consenso/tipos";
 
 const BOTON = "rounded-[10px] px-3.5 py-2 text-sm font-medium transition disabled:opacity-40";
@@ -143,7 +143,7 @@ export function PanelPaso({
   }
 
   const tieneResultado = !!paso?.resultado;
-  const esFinal = subpaso === "9A" || subpaso === "9B";
+  const esFinal = subpaso === "9A" || subpaso === "9B" || subpaso === "11";
   const aprobado = paso?.estado === "aprobado" && !paso.desactualizado;
   const mostrarNotas = subpaso === "4" || subpaso === "5";
 
@@ -171,7 +171,23 @@ export function PanelPaso({
         </div>
       </div>
     ) : (
-      <Markdown texto={paso!.resultado!} />
+      subpaso === "11" ? (
+        <div className="flex flex-col gap-4">
+          <Markdown texto={partesDe11(paso!.resultado).version} />
+          {partesDe11(paso!.resultado).cambios && (
+            <details className="rounded-[10px] border border-border p-3">
+              <summary className="cursor-pointer text-sm font-medium text-foreground">
+                Qué cambió y qué no se aplicó (para ti; no va en el documento final)
+              </summary>
+              <div className="mt-3 overflow-x-auto">
+                <Markdown texto={partesDe11(paso!.resultado).cambios} />
+              </div>
+            </details>
+          )}
+        </div>
+      ) : (
+        <Markdown texto={paso!.resultado!} />
+      )
     )
   ) : null;
 
@@ -282,12 +298,12 @@ export function PanelPaso({
       {esFinal && tieneResultado && puedeCoordinar && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-foreground-muted">
-            {aprobado ? "Descargar:" : "Descargar borrador (sin aprobar):"}
+            {subpaso === "9A" ? "Descargar el borrador:" : aprobado ? "Descargar:" : "Descargar (sin aprobar):"}
           </span>
           {(["docx", "pdf"] as const).map((f) => (
             <a
               key={f}
-              href={`/api/consenso/corridas/${corridaId}/descargar?parte=${subpaso === "9B" ? "anexo" : "conclusion"}&formato=${f}`}
+              href={`/api/consenso/corridas/${corridaId}/descargar?parte=${subpaso === "9B" ? "anexo" : subpaso === "9A" ? "borrador" : "conclusion"}&formato=${f}`}
               className={`${BOTON} border border-border text-foreground`}
             >
               {f === "docx" ? "Word (.docx)" : "PDF"}
@@ -319,7 +335,7 @@ export function PanelPaso({
           resultado
         ))}
 
-      {subpaso === "9A" && tieneResultado && !corriendo && (
+      {(subpaso === "9A" || subpaso === "11") && tieneResultado && !corriendo && (
         <p className="border-t border-border pt-3 text-sm text-foreground-muted">
           Firma: <span className="font-medium text-foreground">{detalle.corrida.responsable_nombre}</span>{" "}
           (responsable de la dimensión)
@@ -327,7 +343,13 @@ export function PanelPaso({
       )}
       {subpaso === "9A" && aprobado && (
         <p className="text-xs text-verde">
-          ✔ Conclusión final aprobada: la corrida queda «Completada» y la pueden ver docentes y profesionales.
+          ✔ Borrador aprobado: pasa al paso 10 para que el equipo lo comente. Las personas elegidas reciben un aviso.
+        </p>
+      )}
+      {subpaso === "11" && aprobado && (
+        <p className="text-xs text-verde">
+          ✔ Versión corregida aprobada: la corrida queda «Completada» y la pueden ver docentes y profesionales. Ya puede
+          entrar al compilado (paso 12).
         </p>
       )}
 

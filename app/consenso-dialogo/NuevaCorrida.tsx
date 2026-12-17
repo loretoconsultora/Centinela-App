@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Dimension } from "@/lib/consenso/tipos";
+import { SelectorRevisores } from "@/app/consenso-dialogo/SelectorRevisores";
+import { TIPOLOGIAS, type Dimension, type Tipologia } from "@/lib/consenso/tipos";
 
 type Modo = "link" | "archivo" | "texto";
 const LIMITE_ARCHIVO = 4 * 1024 * 1024;
@@ -18,6 +19,9 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
   const router = useRouter();
   const [dimensiones, setDimensiones] = useState<Dimension[]>([]);
   const [responsables, setResponsables] = useState<{ id: string; nombre: string }[]>([]);
+  const [personasConAcceso, setPersonasConAcceso] = useState<{ id: string; nombre: string }[]>([]);
+  const [revisores, setRevisores] = useState<string[]>([]);
+  const [tipologia, setTipologia] = useState<Tipologia>("A");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -42,6 +46,7 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
         if (!res.ok) return setError(data.error || "No se pudo cargar el formulario.");
         setDimensiones(data.dimensiones);
         setResponsables(data.responsables);
+        setPersonasConAcceso(data.profesionales ?? []);
         if (data.responsables.some((r: { id: string }) => r.id === data.yo)) setResponsableId(data.yo);
       })
       .catch(() => setError("Error de conexión."));
@@ -71,6 +76,8 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           titulo,
+          tipologia,
+          revisores,
           dimension_id: dimensionId === OTRA ? "" : dimensionId,
           dimension_otra: dimensionId === OTRA ? dimensionOtra : "",
           responsable_id: responsableId === OTRA ? "" : responsableId,
@@ -118,6 +125,32 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
           maxLength={200}
         />
       </label>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium text-foreground">Tipología de la corrida *</legend>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {TIPOLOGIAS.map((t) => (
+            <label
+              key={t.id}
+              className={`flex flex-col gap-0.5 rounded-[10px] border p-3 text-sm ${
+                tipologia === t.id ? "border-foreground bg-surface" : "border-border"
+              } ${t.disponible ? "cursor-pointer" : "opacity-50"}`}
+            >
+              <span className="flex items-center gap-2 font-medium text-foreground">
+                <input
+                  type="radio"
+                  name="tipologia"
+                  checked={tipologia === t.id}
+                  disabled={!t.disponible}
+                  onChange={() => setTipologia(t.id)}
+                />
+                {t.nombre}
+              </span>
+              <span className="text-xs text-foreground-muted">{t.detalle}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
@@ -231,6 +264,17 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
             placeholder="Pega aquí el contenido de la tabla de debate"
           />
         )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium text-foreground">
+          ¿Quiénes pueden comentar el borrador? (paso 10)
+        </legend>
+        <p className="text-xs text-foreground-muted">
+          Cuando apruebes el borrador (paso 9), a estas personas les llega un aviso en la campanita. Puedes
+          cambiar la lista después.
+        </p>
+        <SelectorRevisores personas={personasConAcceso} elegidas={revisores} onCambio={setRevisores} />
       </fieldset>
 
       <details className="rounded-[10px] border border-border p-4">

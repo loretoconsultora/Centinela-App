@@ -28,9 +28,20 @@ export async function GET() {
     )
     .sort((a, b) => ((a.nombre ?? a.email) as string).localeCompare((b.nombre ?? b.email) as string, "es"))
     .map((p) => ({ id: p.id as string, nombre: (p.nombre as string | null) ?? (p.email as string) }));
+  // Profesionales y docentes con acceso al módulo (no son núcleo ni administradoras): pueden ser
+  // elegidas para comentar los borradores.
+  const profesionales = (perfiles ?? [])
+    .filter(
+      (p) =>
+        !(p.roles as string[]).includes("administradora") &&
+        !(p.roles as string[]).includes("revisora_nucleo") &&
+        (p.apps as string[]).includes("consenso_dialogo")
+    )
+    .map((p) => ({ id: p.id as string, nombre: (p.nombre as string | null) ?? (p.email as string) }));
   return NextResponse.json({
     dimensiones,
     responsables,
+    profesionales,
     yo: ctx.sesion.user.id,
     puedeCoordinar: ctx.puedeCoordinar,
   });

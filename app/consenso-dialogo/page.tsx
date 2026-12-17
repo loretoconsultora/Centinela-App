@@ -63,17 +63,25 @@ function Lista() {
           </h1>
           <p className="text-sm text-foreground-muted mt-1">
             {puedeCoordinar
-              ? "Cada corrida convierte el debate de una dimensión en una decisión redactada, en 9 pasos con revisión humana."
-              : "Aquí están las conclusiones finales ya redactadas, con los documentos de origen."}
+              ? "Cada corrida convierte el debate de una dimensión en una conclusión redactada, comentada por el equipo y validada por la responsable (pasos 1 a 11). El paso 12 junta todas las dimensiones."
+              : "Aquí están las conclusiones finales y, si te eligieron para comentar, los borradores que te toca revisar."}
           </p>
         </div>
         {puedeCoordinar && !nueva && (
-          <button
-            onClick={() => setNueva(true)}
-            className="rounded-[10px] bg-foreground px-4 py-2 text-sm font-medium text-white"
-          >
-            Nueva corrida
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/consenso-dialogo/compilado"
+              className="rounded-[10px] border border-border px-4 py-2 text-sm font-medium text-foreground"
+            >
+              Compilado (paso 12)
+            </Link>
+            <button
+              onClick={() => setNueva(true)}
+              className="rounded-[10px] bg-foreground px-4 py-2 text-sm font-medium text-white"
+            >
+              Nueva corrida
+            </button>
+          </div>
         )}
       </div>
 

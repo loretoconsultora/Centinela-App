@@ -1,14 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sesionConsenso, UUID_RE } from "@/lib/consenso/acceso";
 import { cargarCorrida } from "@/lib/consenso/datos";
-import { generarDocx, generarPdf, nombreArchivo, type DatosExport } from "@/lib/consenso/exportar";
+import {
+  generarDocx,
+  generarPdf,
+  generarPlantillaComentarios,
+  nombreArchivo,
+  type DatosExport,
+} from "@/lib/consenso/exportar";
+import { partesDe11 } from "@/lib/consenso/pasos";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
 
-// Descarga de la conclusión final (9A) o del anexo (9B) en Word o PDF.
-// ?parte=conclusion|anexo&formato=docx|pdf
-// Quien no es núcleo ni administradora solo puede bajar la conclusión ya aprobada.
+// Descargas en Word o PDF. ?parte=conclusion|borrador|anexo|plantilla&formato=docx|pdf
+//  · conclusion: la versión corregida (paso 11); si todavía no existe, el borrador (9A).
+//  · borrador: el borrador del paso 9A, para compartirlo con quien revisa sin conexión.
+//  · anexo: el anexo de pendientes (9B), solo coordinación.
+//  · plantilla: Word en blanco para que el equipo registre sus comentarios (solo Word).
+// Quien no es núcleo ni administradora solo baja la versión final aprobada o, si fue
+// elegida para comentar, el borrador aprobado y la plantilla.
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -18,45 +29,91 @@ export async function GET(
   const { id } = await params;
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Corrida no encontrada." }, { status: 404 });
 
-  const parte = request.nextUrl.searchParams.get("parte") === "anexo" ? "anexo" : "conclusion";
+  const q = request.nextUrl.searchParams.get("parte");
+  const pedida = q === "anexo" || q === "borrador" || q === "plantilla" ? q : "conclusion";
   const formato = request.nextUrl.searchParams.get("formato") === "pdf" ? "pdf" : "docx";
-  if (parte === "anexo" && !ctx.puedeCoordinar) {
+  if (pedida === "anexo" && !ctx.puedeCoordinar) {
     return NextResponse.json({ error: "El anexo es solo para la coordinación." }, { status: 403 });
   }
 
   const admin = crearClienteAdmin();
   const base = await cargarCorrida(admin, id);
   if (!base) return NextResponse.json({ error: "Corrida no encontrada." }, { status: 404 });
-  const { data: paso } = await admin
-    .from("consenso_pasos")
-    .select("resultado, estado, desactualizado, revisado_en, updated_at")
-    .eq("corrida_id", id)
-    .eq("subpaso", parte === "anexo" ? "9B" : "9A")
-    .maybeSingle();
+  const esRevisora = (base.corrida.revisores ?? []).includes(ctx.sesion.user.id);
 
-  const aprobado = paso?.estado === "aprobado" && !paso.desactualizado;
-  if (!paso?.resultado || (!ctx.puedeCoordinar && !aprobado)) {
+  const { data: pasos } = await admin
+    .from("consenso_pasos")
+    .select("subpaso, resultado, estado, desactualizado, revisado_en, updated_at")
+    .eq("corrida_id", id)
+    .in("subpaso", ["9A", "9B", "11"]);
+  const paso = (k: string) => (pasos ?? []).find((p) => p.subpaso === k);
+  const vigente = (k: string) => paso(k)?.estado === "aprobado" && !paso(k)?.desactualizado && !!paso(k)?.resultado;
+  const fechaDe = (k: string) => {
+    const p = paso(k);
+    return new Date(((vigente(k) && p?.revisado_en) || p?.updated_at) as string).toLocaleDateString("es-MX", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  };
+
+  const descarga = (archivo: Buffer, tipoMime: string, nombre: string) =>
+    new Response(new Uint8Array(archivo), {
+      headers: {
+        "Content-Type": tipoMime,
+        "Content-Disposition": `attachment; filename="${nombre}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+  if (pedida === "plantilla") {
+    if (!ctx.puedeCoordinar && !(esRevisora && vigente("9A"))) {
+      return NextResponse.json({ error: "Todavía no hay borrador para comentar." }, { status: 403 });
+    }
+    const archivo = await generarPlantillaComentarios({
+      titulo: base.corrida.titulo,
+      dimension: base.dimension.nombre,
+      responsable: base.corrida.responsable_nombre,
+    });
+    return descarga(archivo, WORD, "Plantilla_de_comentarios.docx");
+  }
+
+  // Qué texto se baja y cómo se llama.
+  let parte: DatosExport["parte"];
+  let origen: "9A" | "9B" | "11";
+  if (pedida === "anexo") {
+    parte = "anexo";
+    origen = "9B";
+  } else if (pedida === "borrador") {
+    parte = "borrador";
+    origen = "9A";
+  } else if (vigente("11") || (ctx.puedeCoordinar && paso("11")?.resultado)) {
+    parte = "conclusion";
+    origen = "11";
+  } else if (ctx.puedeCoordinar || esRevisora) {
+    // Todavía no hay versión corregida: lo que se puede bajar es el borrador.
+    parte = "borrador";
+    origen = "9A";
+  } else {
     return NextResponse.json({ error: "Todavía no hay un documento para descargar." }, { status: 404 });
   }
 
-  const fechaIso = (aprobado && paso.revisado_en) || paso.updated_at;
+  const p = paso(origen);
+  const aprobado = vigente(origen);
+  // Quien no coordina: la versión final aprobada, o el borrador aprobado si es revisora.
+  if (!p?.resultado || (!ctx.puedeCoordinar && !(aprobado && (origen === "11" || (origen === "9A" && esRevisora))))) {
+    return NextResponse.json({ error: "Todavía no hay un documento para descargar." }, { status: 404 });
+  }
+
   const datos: DatosExport = {
     titulo: base.corrida.titulo,
     subtitulo: aprobado ? base.dimension.nombre : `${base.dimension.nombre} · BORRADOR sin aprobar`,
     parte,
     responsable: base.corrida.responsable_nombre,
-    fecha: new Date(fechaIso).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" }),
-    markdown: paso.resultado,
+    fecha: fechaDe(origen),
+    markdown: origen === "11" ? partesDe11(p.resultado).version : p.resultado,
   };
   const archivo = formato === "pdf" ? await generarPdf(datos) : await generarDocx(datos);
-  return new Response(new Uint8Array(archivo), {
-    headers: {
-      "Content-Type":
-        formato === "pdf"
-          ? "application/pdf"
-          : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "Content-Disposition": `attachment; filename="${nombreArchivo(datos, formato)}"`,
-      "Cache-Control": "no-store",
-    },
-  });
+  return descarga(archivo, formato === "pdf" ? "application/pdf" : WORD, nombreArchivo(datos, formato));
 }

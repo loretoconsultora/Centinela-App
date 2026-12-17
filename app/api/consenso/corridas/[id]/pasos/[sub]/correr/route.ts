@@ -17,7 +17,7 @@ import {
   type Subpaso,
 } from "@/lib/consenso/pasos";
 import { filasValidadas, leerRevision } from "@/lib/consenso/revision";
-import type { TipoInsumo } from "@/lib/consenso/tipos";
+import type { Comentario, TipoInsumo } from "@/lib/consenso/tipos";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 
 export const maxDuration = 300;
@@ -50,9 +50,9 @@ export async function POST(
   if (!UUID_RE.test(id) || !esSubpaso(sub)) {
     return NextResponse.json({ error: "Paso no encontrado." }, { status: 404 });
   }
-  if (sub === "8") {
+  if (sub === "8" || sub === "10") {
     return NextResponse.json(
-      { error: "El paso 8 no usa IA: usa «Generar tabla de revisión» y complétala." },
+      { error: sub === "8" ? "El paso 8 no usa IA: usa «Generar tabla de revisión» y complétala." : "El paso 10 no usa IA: es la ronda de comentarios del equipo." },
       { status: 400 }
     );
   }
@@ -123,6 +123,22 @@ export async function POST(
       );
     }
   }
+  let comentarios: Comentario[] = [];
+  if (sub === "11") {
+    const { data: coms } = await admin
+      .from("consenso_comentarios")
+      .select("id, autor_id, autor_nombre, origen, seccion, texto, archivo_nombre, decision, decision_texto, created_at")
+      .eq("corrida_id", id)
+      .order("created_at");
+    comentarios = (coms ?? []) as Comentario[];
+    const sinDecidir = comentarios.filter((c) => c.decision === "pendiente").length;
+    if (sinDecidir > 0) {
+      return NextResponse.json(
+        { error: `Faltan ${sinDecidir} comentario${sinDecidir === 1 ? "" : "s"} por validar. Marca cada uno como aceptado, aceptado con ajuste o descartado.` },
+        { status: 409 }
+      );
+    }
+  }
   const sistema = construirSistema({
     titulo: corrida.titulo,
     responsable: corrida.responsable_nombre,
@@ -134,6 +150,7 @@ export async function POST(
     insumos: (insumos ?? []).map((i) => ({ tipo: i.tipo as TipoInsumo, nombre: i.nombre, texto: i.texto_extraido })),
     resultados,
     notas,
+    comentarios,
   });
 
   // Marca el paso como «corriendo» (conservando lo anterior por si falla).

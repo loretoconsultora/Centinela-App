@@ -2,7 +2,7 @@
 
 import { Markdown } from "@/app/components/Markdown";
 import { ListaInsumos } from "@/app/consenso-dialogo/ListaInsumos";
-import { PASOS, PASOS_POR_ID } from "@/lib/consenso/pasos";
+import { PASOS, PASOS_POR_ID, partesDe11 } from "@/lib/consenso/pasos";
 import { textoVisibleDePaso8 } from "@/lib/consenso/revision";
 import type { CorridaDetalle } from "@/lib/consenso/tipos";
 
@@ -55,7 +55,15 @@ export function CorridaCompleta({ detalle }: { detalle: CorridaDetalle }) {
                 {estado}
               </span>
             </div>
-            {paso?.resultado ? (
+            {def.subpaso === "10" ? (
+              <p className="text-sm text-foreground">
+                {detalle.comentarios.length} comentario{detalle.comentarios.length === 1 ? "" : "s"} recibido
+                {detalle.comentarios.length === 1 ? "" : "s"} ·{" "}
+                {detalle.comentarios.filter((c) => c.decision !== "pendiente").length} validado
+                {detalle.comentarios.filter((c) => c.decision !== "pendiente").length === 1 ? "" : "s"}. Revisoras:{" "}
+                {detalle.revisores.length ? detalle.revisores.map((r) => r.nombre).join(", ") : "ninguna elegida"}.
+              </p>
+            ) : paso?.resultado ? (
               def.colapsado ? (
                 <details>
                   <summary className="cursor-pointer text-sm text-foreground underline underline-offset-2">
@@ -67,7 +75,15 @@ export function CorridaCompleta({ detalle }: { detalle: CorridaDetalle }) {
                 </details>
               ) : (
                 <div className="overflow-x-auto">
-                  <Markdown texto={def.subpaso === "8" ? textoVisibleDePaso8(paso.resultado) : paso.resultado} />
+                  <Markdown
+                    texto={
+                      def.subpaso === "8"
+                        ? textoVisibleDePaso8(paso.resultado)
+                        : def.subpaso === "11"
+                          ? partesDe11(paso.resultado).version
+                          : paso.resultado
+                    }
+                  />
                 </div>
               )
             ) : (

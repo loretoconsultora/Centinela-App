@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sesionConsenso, UUID_RE } from "@/lib/consenso/acceso";
-import { avisarCorridaCompletada } from "@/lib/consenso/avisos";
-import { cargarCorrida, marcarSiguientesDesactualizados } from "@/lib/consenso/datos";
+import { avisarBorradorListo, avisarCorridaCompletada } from "@/lib/consenso/avisos";
+import { asegurarPaso10, cargarCorrida, marcarSiguientesDesactualizados } from "@/lib/consenso/datos";
 import { PASOS_POR_ID, esSubpaso } from "@/lib/consenso/pasos";
 import { leerRevision, pendientesDeRevision } from "@/lib/consenso/revision";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
@@ -29,6 +29,7 @@ export async function PATCH(
   }
 
   const admin = crearClienteAdmin();
+  if (sub === "10") await asegurarPaso10(admin, id);
   const { data: paso } = await admin
     .from("consenso_pasos")
     .select("*")
@@ -109,8 +110,15 @@ export async function PATCH(
   const { error } = await admin.from("consenso_pasos").update(cambios).eq("id", paso.id);
   if (error) return NextResponse.json({ error: "No se pudo guardar el cambio." }, { status: 500 });
   if (invalidarSiguientes) await marcarSiguientesDesactualizados(admin, id, sub);
-  // Conclusión final aprobada por primera vez (o de nuevo tras reabrirla): la corrida queda completa.
-  if (sub === "9A" && cambios.estado === "aprobado" && !(paso.estado === "aprobado" && !paso.desactualizado)) {
+  const recienAprobado = cambios.estado === "aprobado" && !(paso.estado === "aprobado" && !paso.desactualizado);
+  // Borrador aprobado: se abre la ronda de comentarios y se avisa a las revisoras.
+  if (sub === "9A" && recienAprobado) {
+    await asegurarPaso10(admin, id);
+    const base = await cargarCorrida(admin, id);
+    if (base) await avisarBorradorListo(admin, base.corrida, base.corrida.revisores ?? [], ctx.sesion.user.id);
+  }
+  // Versión corregida aprobada: la corrida queda completa.
+  if (sub === "11" && recienAprobado) {
     const base = await cargarCorrida(admin, id);
     if (base) await avisarCorridaCompletada(admin, base.corrida, ctx.sesion.user.id);
   }

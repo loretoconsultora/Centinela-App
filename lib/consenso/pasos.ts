@@ -1,17 +1,20 @@
 // Definición de los pasos y reglas del módulo de consenso y diálogo. Es lógica
 // pura (sin base de datos ni red) para poder probarla con datos de ejemplo.
 // Pasos 1 a 5: preparación. Paso 6: reunión (se cargan transcripción y notas, no hay
-// subpaso). Pasos 7 a 9: prellenado, revisión humana y redacción final.
+// subpaso). Pasos 7 a 9: prellenado, revisión humana y redacción final. Paso 10:
+// comentarios del equipo sobre el borrador. Paso 11: validación de comentarios y
+// versión corregida. (El paso 12, compilado de todas las dimensiones, es aparte.)
 
 import {
   CASO_ESPECIAL_CULTURA_ESCOLAR,
   PROMPTS,
   REGLAS_FIJAS,
+  SEPARADOR_CAMBIOS,
 } from "./prompts";
 import { filasValidadas, leerRevision, restoDelPaso7, revisionAMarkdown } from "./revision";
-import type { ContextoCorrida, Dimension, EstadoPaso, TipoInsumo } from "./tipos";
+import { DECISION_LABEL, type Comentario, type ContextoCorrida, type Dimension, type EstadoPaso, type TipoInsumo } from "./tipos";
 
-export type Subpaso = "1A" | "1B" | "2" | "3" | "4" | "5" | "7" | "8" | "9A" | "9B";
+export type Subpaso = "1A" | "1B" | "2" | "3" | "4" | "5" | "7" | "8" | "9A" | "9B" | "10" | "11";
 
 export interface PasoDef {
   subpaso: Subpaso;
@@ -31,7 +34,7 @@ export interface PasoDef {
   sinIA?: boolean;
 }
 
-const TRAS_1A: Subpaso[] = ["2", "3", "4", "5", "7", "8", "9A", "9B"];
+const TRAS_1A: Subpaso[] = ["2", "3", "4", "5", "7", "8", "9A", "9B", "10", "11"];
 
 export const PASOS: PasoDef[] = [
   { subpaso: "1A", numero: 1, titulo: "Lista de tópicos", requiere: [], insumos: ["debate"], siguientes: TRAS_1A },
@@ -40,10 +43,12 @@ export const PASOS: PasoDef[] = [
   { subpaso: "3", numero: 3, titulo: "Priorizar", requiere: ["2"], insumos: [], siguientes: TRAS_1A.slice(2), colapsado: true, autoAprobar: true },
   { subpaso: "4", numero: 4, titulo: "Coincidencias y contrastes", requiere: ["3"], insumos: [], siguientes: TRAS_1A.slice(3) },
   { subpaso: "5", numero: 5, titulo: "Preguntas orientadoras", requiere: ["4"], insumos: [], siguientes: TRAS_1A.slice(4) },
-  { subpaso: "7", numero: 7, titulo: "Prellenado con la reunión", requiere: ["5"], insumos: ["transcripcion"], siguientes: ["8", "9A", "9B"] },
-  { subpaso: "8", numero: 8, titulo: "Revisión humana", requiere: ["7"], insumos: [], siguientes: ["9A", "9B"], sinIA: true },
-  { subpaso: "9A", numero: 9, titulo: "Redacción final", requiere: ["8"], insumos: [], siguientes: ["9B"] },
+  { subpaso: "7", numero: 7, titulo: "Prellenado con la reunión", requiere: ["5"], insumos: ["transcripcion"], siguientes: ["8", "9A", "9B", "10", "11"] },
+  { subpaso: "8", numero: 8, titulo: "Revisión humana", requiere: ["7"], insumos: [], siguientes: ["9A", "9B", "10", "11"], sinIA: true },
+  { subpaso: "9A", numero: 9, titulo: "Redacción final", requiere: ["8"], insumos: [], siguientes: ["9B", "10", "11"] },
   { subpaso: "9B", numero: 9, titulo: "Anexo de pendientes", requiere: ["9A"], insumos: [], siguientes: [] },
+  { subpaso: "10", numero: 10, titulo: "Comentarios del equipo", requiere: ["9A"], insumos: [], siguientes: ["11"], sinIA: true },
+  { subpaso: "11", numero: 11, titulo: "Versión corregida", requiere: ["10"], insumos: [], siguientes: [] },
 ];
 
 /** Pasos que cuentan para el avance de una corrida (1B y 9B son opcionales). */
@@ -65,7 +70,9 @@ export const PESTANAS: { numero: number; titulo: string; pasos: Subpaso[] }[] = 
   { numero: 6, titulo: "Reunión", pasos: [] },
   { numero: 7, titulo: "Prellenado", pasos: ["7"] },
   { numero: 8, titulo: "Revisión", pasos: ["8"] },
-  { numero: 9, titulo: "Final", pasos: ["9A", "9B"] },
+  { numero: 9, titulo: "Borrador", pasos: ["9A", "9B"] },
+  { numero: 10, titulo: "Comentarios", pasos: ["10"] },
+  { numero: 11, titulo: "Versión corregida", pasos: ["11"] },
 ];
 
 export interface EstadoDePaso {
@@ -140,6 +147,8 @@ export interface MaterialPaso {
   resultados: Partial<Record<Subpaso, string>>;
   /** Notas manuales escritas en la plataforma (pasos 4 y 5). */
   notas?: Partial<Record<Subpaso, string>>;
+  /** Comentarios del equipo con la decisión de la responsable (paso 11). */
+  comentarios?: Comentario[];
 }
 
 function insumosDe(material: MaterialPaso, tipo: TipoInsumo): string {
@@ -194,7 +203,27 @@ export function construirMensaje(subpaso: Subpaso, material: MaterialPaso): stri
       ].join("\n\n");
     }
     case "8":
-      return ""; // el paso 8 no usa IA
+    case "10":
+      return ""; // los pasos 8 y 10 no usan IA
+    case "11": {
+      const lista = (material.comentarios ?? []).map((c, i) => {
+        const decision =
+          c.decision === "acepta" ? "ACEPTADO" : c.decision === "ajuste" ? "ACEPTADO CON AJUSTE" : "DESCARTADO";
+        return [
+          `Comentario ${i + 1} · ${c.autor_nombre}${c.seccion ? ` · apartado: ${c.seccion}` : ""} · ${decision}`,
+          c.texto,
+          c.decision === "ajuste" && c.decision_texto ? `Ajuste de la responsable: ${c.decision_texto}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n");
+      });
+      return [
+        `VERSIÓN REDACTADA (paso 9A, el borrador que se compartió con el equipo):\n\n${r["9A"] ?? ""}`,
+        `COMENTARIOS DEL EQUIPO, YA VALIDADOS POR LA RESPONSABLE:\n\n${lista.length ? lista.join("\n\n---\n\n") : "No hubo comentarios: devuelve la versión redactada sin cambios y deja vacías las dos tablas."}`,
+        "---",
+        PROMPTS["11"],
+      ].join("\n\n");
+    }
     case "9A": {
       const rev = leerRevision(r["8"]);
       const validadas = rev ? revisionAMarkdown({ ...rev, filas: filasValidadas(rev) }, "todas") : "";
@@ -225,4 +254,26 @@ export function construirMensaje(subpaso: Subpaso, material: MaterialPaso): stri
 export function topeTokens(valor: string | undefined): number {
   const n = Number(valor);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 3_000_000;
+}
+
+/** Separa lo que sale del paso 11: la versión corregida y las tablas de cambios. */
+export function partesDe11(resultado: string | null | undefined): { version: string; cambios: string } {
+  const texto = resultado ?? "";
+  const i = texto.indexOf(SEPARADOR_CAMBIOS);
+  if (i < 0) return { version: texto.trim(), cambios: "" };
+  return { version: texto.slice(0, i).trim(), cambios: texto.slice(i + SEPARADOR_CAMBIOS.length).trim() };
+}
+
+/** Cuadro resumen que el paso 4 entrega al final; se muestra junto a las preguntas (paso 5). */
+export function cuadroResumenDe4(resultado: string | null | undefined): string {
+  const texto = resultado ?? "";
+  const i = texto.toLowerCase().indexOf("cuadro resumen");
+  if (i < 0) return "";
+  const inicioLinea = texto.lastIndexOf("\n", i) + 1;
+  return texto.slice(inicioLinea).trim();
+}
+
+/** Resumen corto de una decisión, para listas. */
+export function etiquetaDecision(c: Pick<Comentario, "decision">): string {
+  return DECISION_LABEL[c.decision];
 }

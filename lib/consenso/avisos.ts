@@ -36,3 +36,31 @@ export async function avisarCorridaCompletada(
     /* sin SQL 08 o sin conexión: se omite el aviso */
   }
 }
+
+/**
+ * Avisa en la campanita a las personas elegidas como revisoras que ya hay un
+ * borrador para comentar (paso 9 aprobado). Nunca lanza.
+ */
+export async function avisarBorradorListo(
+  admin: SupabaseClient,
+  corrida: { id: string; titulo: string; responsable_nombre: string },
+  revisoresIds: string[],
+  aprobadoPor: string
+) {
+  try {
+    const ids = revisoresIds.filter((id) => id !== aprobadoPor);
+    if (ids.length === 0) return;
+    const mensaje = `📝 Hay un borrador para comentar: «${corrida.titulo}». Responsable: ${corrida.responsable_nombre}.`;
+    await admin.from("notificaciones").insert(
+      ids.map((id) => ({
+        usuario_id: id,
+        corrida_id: corrida.id,
+        vista: "revisora_nucleo" as const,
+        tipo: "consenso_borrador" as const,
+        mensaje,
+      }))
+    );
+  } catch {
+    /* sin SQL 09 o sin conexión: se omite el aviso */
+  }
+}

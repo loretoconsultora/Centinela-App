@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { sesionConsenso } from "@/lib/consenso/acceso";
+import { sesionConsenso, UUID_RE } from "@/lib/consenso/acceso";
 import { PASOS_CONTADOS } from "@/lib/consenso/pasos";
 import type { CorridaResumen, EstatusCorrida } from "@/lib/consenso/tipos";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
@@ -12,7 +12,7 @@ export async function GET() {
 
   const { data: corridas, error } = await admin
     .from("consenso_corridas")
-    .select("id, titulo, dimension_id, dimension_otra, responsable_nombre, estado, created_at, consenso_dimensiones(nombre)")
+    .select("*, consenso_dimensiones(nombre)")
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) {
@@ -26,19 +26,32 @@ export async function GET() {
     ? await admin.from("consenso_pasos").select("corrida_id, subpaso, estado, desactualizado").in("corrida_id", ids)
     : { data: [] as { corrida_id: string; subpaso: string; estado: string; desactualizado: boolean }[] };
 
-  // Quien no es núcleo ni administradora solo ve las corridas con conclusión final.
+  // Completada = la versión corregida (paso 11) está aprobada y al día.
   const conConclusion = new Set(
+    (pasos ?? [])
+      .filter((p) => p.subpaso === "11" && p.estado === "aprobado" && !p.desactualizado)
+      .map((p) => p.corrida_id)
+  );
+  // Quien no es núcleo ni administradora ve las corridas completas y aquellas
+  // donde fue elegida para comentar un borrador ya aprobado.
+  const conBorrador = new Set(
     (pasos ?? [])
       .filter((p) => p.subpaso === "9A" && p.estado === "aprobado" && !p.desactualizado)
       .map((p) => p.corrida_id)
   );
-  const visibles = ctx.puedeCoordinar ? (corridas ?? []) : (corridas ?? []).filter((c) => conConclusion.has(c.id as string));
+  const yo = ctx.sesion.user.id;
+  const visibles = ctx.puedeCoordinar
+    ? (corridas ?? [])
+    : (corridas ?? []).filter(
+        (c) =>
+          conConclusion.has(c.id as string) ||
+          (conBorrador.has(c.id as string) && ((c.revisores as string[] | null) ?? []).includes(yo))
+      );
 
   const resumen: CorridaResumen[] = visibles.map((c) => {
     const dim = c.consenso_dimensiones as unknown as { nombre: string } | null;
     const suyos = (pasos ?? []).filter((p) => p.corrida_id === c.id);
     const aprobados = suyos.filter((p) => p.estado === "aprobado" && !p.desactualizado && PASOS_CONTADOS.includes(p.subpaso as never)).length;
-    // Completada = la conclusión final (9A) está aprobada y al día.
     const estatus: EstatusCorrida = conConclusion.has(c.id as string)
       ? "completada"
       : suyos.some((p) => p.estado !== "pendiente")
@@ -110,26 +123,45 @@ export async function POST(request: NextRequest) {
     resp = { id: null, nombre: responsableOtro };
   }
 
+  const tipologia = texto(b.tipologia, 1) || "A";
+  if (tipologia !== "A") {
+    return NextResponse.json(
+      { error: "Las tipologías B y C todavía están en definición. Por ahora usa la A (diálogo y consenso)." },
+      { status: 400 }
+    );
+  }
+  const revisoresPedidos = Array.isArray(b.revisores)
+    ? [...new Set((b.revisores as unknown[]).filter((r): r is string => typeof r === "string" && UUID_RE.test(r)))].slice(0, 60)
+    : [];
+
   const contexto = {
     tema: texto(b.tema, 300),
     pregunta_detonadora: texto(b.pregunta_detonadora, 1000),
     profesionales: texto(b.profesionales, 1000),
     decisiones_cerradas: texto(b.decisiones_cerradas, 8000),
   };
-  const { data, error } = await admin
+  const fila = {
+    dimension_id: dim?.id ?? null,
+    dimension_otra: dim ? null : dimensionOtra,
+    titulo,
+    contexto,
+    caso_especial: !!dim?.caso_especial,
+    responsable_id: resp.id,
+    responsable_nombre: resp.nombre,
+    creada_por: ctx.sesion.user.id,
+  };
+  let { data, error } = await admin
     .from("consenso_corridas")
-    .insert({
-      dimension_id: dim?.id ?? null,
-      dimension_otra: dim ? null : dimensionOtra,
-      titulo,
-      contexto,
-      caso_especial: !!dim?.caso_especial,
-      responsable_id: resp.id,
-      responsable_nombre: resp.nombre,
-      creada_por: ctx.sesion.user.id,
-    })
+    .insert({ ...fila, tipologia, revisores: revisoresPedidos })
     .select("id")
     .single();
+  if (error && revisoresPedidos.length === 0) {
+    // Todavía no se corrió el SQL 09: se crea igual, sin revisoras ni tipología.
+    ({ data, error } = await admin.from("consenso_corridas").insert(fila).select("id").single());
+  }
+  if (error && revisoresPedidos.length > 0) {
+    return NextResponse.json({ error: "No se pudo guardar a las revisoras. ¿Ya se corrió el SQL 09 en Supabase?" }, { status: 500 });
+  }
   if (error || !data) {
     return NextResponse.json({ error: "No se pudo crear la corrida." }, { status: 500 });
   }

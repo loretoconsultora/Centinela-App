@@ -74,13 +74,18 @@ export function bloquesDeMarkdown(md: string): Bloque[] {
 export interface DatosExport {
   titulo: string;
   subtitulo: string; // p. ej. dimensión
-  parte: "conclusion" | "anexo";
+  parte: "conclusion" | "anexo" | "borrador" | "compilado";
   responsable: string;
   fecha: string;
   markdown: string;
 }
 
-const NOMBRE_PARTE = { conclusion: "Conclusión final", anexo: "Anexo de pendientes" } as const;
+const NOMBRE_PARTE = {
+  conclusion: "Conclusión final",
+  anexo: "Anexo de pendientes",
+  borrador: "Borrador para comentarios",
+  compilado: "Compilado de conclusiones",
+} as const;
 
 /** Nombre de archivo seguro (sin acentos ni caracteres raros). */
 export function nombreArchivo(d: DatosExport, ext: "docx" | "pdf"): string {
@@ -156,6 +161,53 @@ export async function generarDocx(d: DatosExport): Promise<Buffer> {
     title: d.titulo,
     styles: { default: { document: { run: { font: "Arial", size: 22 } } } },
     sections: [{ properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, children: hijos }],
+  });
+  return Packer.toBuffer(doc);
+}
+
+/**
+ * Plantilla en Word para quien revisa sin conexión: una tabla corta y clara que
+ * después la responsable carga en la plataforma (paso 10).
+ */
+export async function generarPlantillaComentarios(d: { titulo: string; dimension: string; responsable: string }): Promise<Buffer> {
+  const anchos = [600, 2100, 1700, 3400, 1200];
+  const total = anchos.reduce((a, b) => a + b, 0);
+  const celda = (texto: string, i: number, encabezado = false, alto = false) =>
+    new TableCell({
+      width: { size: anchos[i], type: WidthType.DXA },
+      shading: encabezado ? { fill: "EEEEEE" } : undefined,
+      margins: { top: 60, bottom: 60, left: 80, right: 80 },
+      children: [new Paragraph({ children: [new TextRun({ text: texto, bold: encabezado, size: 18 })], spacing: { before: alto ? 360 : 0 } })],
+    });
+  const encabezados = ["N.º", "Apartado o tópico", "Qué propones", "Comentario o redacción propuesta", "Prioridad"];
+  const filas = [
+    new TableRow({ tableHeader: true, children: encabezados.map((t, i) => celda(t, i, true)) }),
+    new TableRow({
+      children: ["1", "Ej.: Tópico 3 · Definición", "Cambiar redacción", "Propongo decir «…» porque «…» (máx. 60 palabras).", "Alta"].map((t, i) => celda(t, i)),
+    }),
+    ...Array.from({ length: 12 }, (_, n) => new TableRow({ children: [String(n + 2), "", "", "", ""].map((t, i) => celda(t, i, false, true)) })),
+  ];
+  const doc = new Document({
+    creator: "Venezuela, Tierra de Gracia",
+    title: `Comentarios · ${d.titulo}`,
+    styles: { default: { document: { run: { font: "Arial", size: 22 } } } },
+    sections: [
+      {
+        properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
+        children: [
+          new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: "Comentarios al borrador", bold: true })] }),
+          new Paragraph({ children: [new TextRun({ text: `${d.titulo} · ${d.dimension}`, color: "555555" })] }),
+          new Paragraph({ children: [new TextRun({ text: `Responsable de la dimensión: ${d.responsable}`, color: "555555" })], spacing: { after: 200 } }),
+          new Paragraph({ children: [new TextRun({ text: "Tu nombre: ______________________________     Fecha: ______________", bold: true })], spacing: { after: 200 } }),
+          new Paragraph({ children: [new TextRun({ text: "Cómo llenarla", bold: true })], spacing: { after: 60 } }),
+          new Paragraph({ children: [new TextRun({ text: "• Una fila por comentario. Sé claro y breve (máximo 60 palabras por celda)." })] }),
+          new Paragraph({ children: [new TextRun({ text: "• En «Qué propones» usa una de estas opciones: Agregar, Quitar, Cambiar redacción o Aclarar." })] }),
+          new Paragraph({ children: [new TextRun({ text: "• Si propones una redacción nueva, escríbela completa en la columna de comentario." })] }),
+          new Paragraph({ children: [new TextRun({ text: "• Si algo falta, indica el apartado o tópico donde lo ves. Si no hay observaciones, devuélvela con tu nombre y la frase «Sin observaciones»." })], spacing: { after: 200 } }),
+          new Table({ width: { size: total, type: WidthType.DXA }, columnWidths: anchos, rows: filas }),
+        ],
+      },
+    ],
   });
   return Packer.toBuffer(doc);
 }

@@ -68,7 +68,7 @@ export function NotificacionesBell({
     setAbierto(false);
     if (!n.leida) marcar(n.id);
     // Aviso de una corrida completada: se abre la conclusión en Consenso y Diálogo.
-    if (n.tipo === "consenso_completada") {
+    if (n.tipo === "consenso_completada" || n.tipo === "consenso_borrador") {
       router.push(n.corrida_id ? `/consenso-dialogo/${n.corrida_id}` : "/consenso-dialogo");
       return;
     }

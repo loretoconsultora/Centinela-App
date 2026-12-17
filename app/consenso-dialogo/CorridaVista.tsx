@@ -6,17 +6,20 @@ import { useSearchParams } from "next/navigation";
 import { PlataformaShell } from "@/app/components/PlataformaShell";
 import { CorridaCompleta } from "@/app/consenso-dialogo/CorridaCompleta";
 import { CAMPOS_REUNION, InsumosPanel } from "@/app/consenso-dialogo/InsumosPanel";
+import { PanelComentarios } from "@/app/consenso-dialogo/PanelComentarios";
 import { PanelRevision } from "@/app/consenso-dialogo/PanelRevision";
+import { PanelValidacion } from "@/app/consenso-dialogo/PanelValidacion";
 import { VistaLector } from "@/app/consenso-dialogo/VistaLector";
 import { PanelPaso } from "@/app/consenso-dialogo/PanelPaso";
-import { PESTANAS } from "@/lib/consenso/pasos";
+import { PESTANAS, cuadroResumenDe4 } from "@/lib/consenso/pasos";
+import { Markdown } from "@/app/components/Markdown";
 import type { CorridaDetalle } from "@/lib/consenso/tipos";
 
 function Contenido({ id }: { id: string }) {
   const aviso = useSearchParams().get("aviso");
   const [detalle, setDetalle] = useState<CorridaDetalle | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // 0 = corrida completa; 1 a 9 = pasos del proceso (el 6 es la reunión).
+  // 0 = corrida completa; 1 a 11 = pasos del proceso (el 6 es la reunión).
   const [pestana, setPestana] = useState(1);
 
   const cargar = useCallback(() => {
@@ -41,7 +44,7 @@ function Contenido({ id }: { id: string }) {
   if (error) return <p className="text-sm text-rojo">{error}</p>;
   if (!detalle) return <p className="text-sm text-foreground-muted">Cargando…</p>;
 
-  if (detalle.vistaLector) return <VistaLector detalle={detalle} />;
+  if (detalle.vistaLector) return <VistaLector detalle={detalle} onCambio={cargar} />;
 
   const { corrida, dimension, uso } = detalle;
   const pctUso = Math.round((uso.tokens / uso.tope) * 100);
@@ -59,7 +62,8 @@ function Contenido({ id }: { id: string }) {
         <p className="text-xs text-foreground-muted mt-3">{dimension.nombre}</p>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{corrida.titulo}</h1>
         <p className="text-sm text-foreground-muted mt-1">
-          Responsable (firma): <span className="text-foreground">{corrida.responsable_nombre}</span>
+          Responsable (firma): <span className="text-foreground">{corrida.responsable_nombre}</span> · Tipología{" "}
+          {detalle.tipologia}
         </p>
         {detalle.puedeCoordinar && (
           <p className={`text-xs mt-1 ${pctUso >= 80 ? "text-rojo" : "text-foreground-muted"}`}>
@@ -105,6 +109,12 @@ function Contenido({ id }: { id: string }) {
             </button>
           );
         })}
+        <Link
+          href="/consenso-dialogo/compilado"
+          className="whitespace-nowrap border-b-2 border-transparent px-3 pb-2.5 pt-1 text-sm font-medium text-foreground-muted hover:text-foreground"
+        >
+          12 Compilado →
+        </Link>
       </nav>
 
       <div className="flex flex-col gap-6">
@@ -130,8 +140,21 @@ function Contenido({ id }: { id: string }) {
             <InsumosPanel detalle={detalle} onCambio={cargar} campos={CAMPOS_REUNION} />
           </section>
         )}
+        {actual?.numero === 5 && cuadroResumenDe4(detalle.pasos.find((p) => p.subpaso === "4")?.resultado) && (
+          <details className="card card-lg p-5 sm:p-6" open>
+            <summary className="cursor-pointer text-base font-semibold tracking-tight text-foreground">
+              Cuadro resumen del paso 4 (para leer junto a las preguntas)
+            </summary>
+            <div className="mt-3 overflow-x-auto">
+              <Markdown texto={cuadroResumenDe4(detalle.pasos.find((p) => p.subpaso === "4")?.resultado)} />
+            </div>
+          </details>
+        )}
+        {actual?.numero === 10 && <PanelComentarios detalle={detalle} onCambio={cargar} />}
+        {actual?.numero === 11 && <PanelValidacion detalle={detalle} onCambio={cargar} />}
         {actual?.pasos.map((sub) => {
           if (sub === "8") return <PanelRevision key={sub} detalle={detalle} onCambio={cargar} />;
+          if (sub === "10") return null;
           if (sub === "1B" && !hayPlaneacion) {
             return (
               <p key={sub} className="text-sm text-foreground-muted">
