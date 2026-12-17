@@ -98,9 +98,10 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
       if (modo === "texto") form.set("texto", texto);
       const up = await fetch(`/api/consenso/corridas/${data.id}/insumos`, { method: "POST", body: form });
       if (!up.ok) {
-        const d = await up.json().catch(() => ({}));
+        const d = await up.json().catch(() => null);
         // La corrida ya existe: se abre para reintentar la carga del documento.
-        router.push(`/consenso-dialogo/${data.id}?aviso=${encodeURIComponent(d.error || "No se pudo leer el documento de debate.")}`);
+        const motivo = d?.error || `El servidor no alcanzó a leer el documento (código ${up.status}).`;
+        router.push(`/consenso-dialogo/${data.id}?aviso=${encodeURIComponent(motivo)}`);
         return;
       }
       router.push(`/consenso-dialogo/${data.id}`);

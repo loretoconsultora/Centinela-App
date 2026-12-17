@@ -5,7 +5,7 @@ import type { TipoInsumo } from "@/lib/consenso/tipos";
 import { extraerDeArchivo, extraerDeLink, extraerDeTexto } from "@/lib/extract";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const TIPOS_ACEPTADOS: TipoInsumo[] = ["debate", "planeacion_macro", "ejes_transversales", "transcripcion", "notas_manuales"];
 
@@ -85,7 +85,7 @@ export async function POST(
     if (tipo === "transcripcion" || tipo === "notas_manuales") await marcarSiguientesDesactualizados(admin, id, "5");
     return NextResponse.json({ ok: true });
   } catch (e) {
-    const mensaje = e instanceof Error ? e.message : "No se pudo leer el documento.";
+    const mensaje = (e instanceof Error && e.message) || "No se pudo leer el documento.";
     return NextResponse.json({ error: mensaje }, { status: 400 });
   }
 }

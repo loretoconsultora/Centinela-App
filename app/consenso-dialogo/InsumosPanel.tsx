@@ -71,8 +71,13 @@ function Campo({
       else if (link.trim()) form.set("link", link.trim());
       else form.set("texto", texto);
       const res = await fetch(`/api/consenso/corridas/${corridaId}/insumos`, { method: "POST", body: form });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) return setError(data.error || "No se pudo cargar el documento.");
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return setError(
+          data?.error ||
+            `El servidor no alcanzó a leer el documento (código ${res.status}). Si es un Google Doc muy grande, descárgalo como Word (.docx) y súbelo como archivo.`
+        );
+      }
       setLink("");
       setTexto("");
       setArchivo(null);

@@ -78,25 +78,37 @@ export async function extraerDeLinkGoogle(url: string): Promise<ExtraccionResult
   const idDoc = extraerIdDeUrl(url, [/\/document\/d\/([a-zA-Z0-9_-]+)/]);
   const idSheet = extraerIdDeUrl(url, [/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/]);
 
-  if (idDoc) {
-    const exportUrl = `https://docs.google.com/document/d/${idDoc}/export?format=txt`;
-    const res = await fetch(exportUrl);
-    if (!res.ok) {
+  if (idDoc || idSheet) {
+    const esDoc = !!idDoc;
+    const exportUrl = esDoc
+      ? `https://docs.google.com/document/d/${idDoc}/export?format=txt`
+      : `https://docs.google.com/spreadsheets/d/${idSheet}/export?format=csv`;
+    const nombre = esDoc ? "Google Doc" : "Google Sheet";
+    const sinPermiso = new Error(
+      `No se pudo leer el ${nombre}: Google pide iniciar sesión. En Compartir, deja el acceso en «Cualquier persona con el enlace» (lector) y vuelve a intentarlo; o descarga el documento como Word (.docx) y súbelo como archivo.`
+    );
+    let res: Response;
+    try {
+      // Los documentos grandes (muchas tablas) tardan en exportarse: se espera hasta 2 minutos.
+      res = await fetch(exportUrl, {
+        signal: AbortSignal.timeout(120_000),
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; Centinela/1.0)" },
+      });
+    } catch (e) {
+      const tiempo = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
       throw new Error(
-        "No se pudo leer el Google Doc. Verifica que el link tenga permiso de 'cualquiera con el link puede ver', o pega el texto directamente."
+        tiempo
+          ? `Google tardó demasiado en entregar el ${nombre} (es muy grande). Descárgalo como Word (.docx) o PDF y súbelo como archivo, o pega solo el texto de la dimensión que vas a trabajar.`
+          : `No se pudo conectar con Google para leer el ${nombre}. Vuelve a intentarlo en un momento.`
       );
     }
-    return truncar(await res.text());
-  }
-
-  if (idSheet) {
-    const exportUrl = `https://docs.google.com/spreadsheets/d/${idSheet}/export?format=csv`;
-    const res = await fetch(exportUrl);
+    if (res.url.includes("accounts.google.com")) throw sinPermiso;
     if (!res.ok) {
       throw new Error(
-        "No se pudo leer el Google Sheet. Verifica que el link tenga permiso de 'cualquiera con el link puede ver', o pega el texto directamente."
+        `No se pudo leer el ${nombre} (Google respondió ${res.status}). Verifica que el link tenga permiso de «cualquiera con el link puede ver», o descárgalo como Word (.docx) y súbelo como archivo.`
       );
     }
+    if ((res.headers.get("content-type") ?? "").includes("text/html")) throw sinPermiso;
     return truncar(await res.text());
   }
 
