@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Markdown } from "@/app/components/Markdown";
 import { BOTON_ICONO, IconoBasura, IconoLapiz } from "@/app/consenso-dialogo/Iconos";
 import {
@@ -8,6 +8,7 @@ import {
   cambiarFila,
   escribirTablaTopicos,
   quitarFila,
+  quitarFilas,
   type TablaTopicos,
 } from "@/lib/consenso/topicos";
 
@@ -29,6 +30,20 @@ export function EditorTopicos({
   const [editando, setEditando] = useState<number | null>(null);
   const [valores, setValores] = useState<string[]>([]);
   const [nueva, setNueva] = useState(false);
+  // Selección para borrar varios tópicos a la vez.
+  const [marcados, setMarcados] = useState<Set<number>>(new Set());
+  const casillaTodos = useRef<HTMLInputElement>(null);
+  const total = tabla.filas.length;
+  const todos = total > 0 && marcados.size === total;
+  // Si la tabla cambió (se borró o se recargó), la selección ya no aplica.
+  const [totalPrevio, setTotalPrevio] = useState(total);
+  if (totalPrevio !== total) {
+    setTotalPrevio(total);
+    setMarcados(new Set());
+  }
+  useEffect(() => {
+    if (casillaTodos.current) casillaTodos.current.indeterminate = marcados.size > 0 && marcados.size < total;
+  }, [marcados, total]);
   const columnaNumero = /^(n\.?\s*[º°o]|#|n[úu]m)/i.test(tabla.encabezado[0] ?? "");
   const primeraEditable = columnaNumero ? 1 : 0;
 
@@ -39,10 +54,59 @@ export function EditorTopicos({
   return (
     <div className="flex flex-col gap-3">
       {tabla.antes && <Markdown texto={tabla.antes} />}
+      {editable && total > 0 && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-2 text-foreground">
+            <input
+              type="checkbox"
+              checked={todos}
+              disabled={ocupado}
+              onChange={(e) => setMarcados(e.target.checked ? new Set(tabla.filas.map((_, i) => i)) : new Set())}
+            />
+            Seleccionar todos
+          </label>
+          <span className="text-xs text-foreground-muted">
+            {marcados.size === 0 ? "Marca los tópicos que quieras borrar." : `${marcados.size} de ${total} seleccionados`}
+          </span>
+          {marcados.size > 0 && (
+            <>
+              <button
+                disabled={ocupado}
+                onClick={async () => {
+                  const n = marcados.size;
+                  const aviso =
+                    n === total
+                      ? `¿Borrar TODOS los tópicos (${n})? La lista quedará vacía.`
+                      : `¿Borrar ${n} tópico${n === 1 ? "" : "s"} seleccionado${n === 1 ? "" : "s"}?`;
+                  if (confirm(aviso) && (await guardar(quitarFilas(tabla, [...marcados])))) setMarcados(new Set());
+                }}
+                className="inline-flex items-center gap-1.5 rounded-[8px] border border-rojo px-3 py-1.5 text-xs font-medium text-rojo disabled:opacity-40"
+              >
+                <IconoBasura /> Borrar seleccionados ({marcados.size})
+              </button>
+              <button onClick={() => setMarcados(new Set())} className="text-xs text-foreground-muted underline underline-offset-2">
+                Quitar selección
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-collapse">
           <thead>
             <tr className="text-left text-xs text-foreground-muted">
+              {editable && (
+                <th className="border-b border-border px-2 py-2 w-8">
+                  <input
+                    ref={casillaTodos}
+                    type="checkbox"
+                    aria-label="Seleccionar todos los tópicos"
+                    checked={todos}
+                    disabled={ocupado}
+                    onChange={(e) => setMarcados(e.target.checked ? new Set(tabla.filas.map((_, i) => i)) : new Set())}
+                  />
+                </th>
+              )}
               {tabla.encabezado.map((h, i) => (
                 <th key={i} className="border-b border-border px-2 py-2 font-medium">{h}</th>
               ))}
@@ -51,7 +115,23 @@ export function EditorTopicos({
           </thead>
           <tbody>
             {tabla.filas.map((fila, n) => (
-              <tr key={n} className="align-top border-b border-border">
+              <tr key={n} className={`align-top border-b border-border ${marcados.has(n) ? "bg-surface" : ""}`}>
+                {editable && (
+                  <td className="px-2 py-2">
+                    <input
+                      type="checkbox"
+                      aria-label={`Seleccionar el tópico ${fila[primeraEditable]}`}
+                      checked={marcados.has(n)}
+                      disabled={ocupado}
+                      onChange={(e) => {
+                        const s = new Set(marcados);
+                        if (e.target.checked) s.add(n);
+                        else s.delete(n);
+                        setMarcados(s);
+                      }}
+                    />
+                  </td>
+                )}
                 {editando === n ? (
                   <>
                     {fila.map((celda, c) => (
@@ -123,6 +203,7 @@ export function EditorTopicos({
             ))}
             {nueva && (
               <tr className="align-top border-b border-border">
+                {editable && <td />}
                 {tabla.encabezado.map((_, c) => (
                   <td key={c} className="px-2 py-2">
                     {c < primeraEditable ? (

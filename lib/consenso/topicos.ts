@@ -80,6 +80,12 @@ export function quitarFila(t: TablaTopicos, indice: number): TablaTopicos {
   return renumerar({ ...t, filas: t.filas.filter((_, i) => i !== indice) });
 }
 
+/** Quita varias filas a la vez (por posición) y renumera. */
+export function quitarFilas(t: TablaTopicos, indices: number[]): TablaTopicos {
+  const fuera = new Set(indices);
+  return renumerar({ ...t, filas: t.filas.filter((_, i) => !fuera.has(i)) });
+}
+
 export function cambiarFila(t: TablaTopicos, indice: number, valores: string[]): TablaTopicos {
   return { ...t, filas: t.filas.map((f, i) => (i === indice ? valores : f)) };
 }
@@ -114,13 +120,28 @@ export function topicosDeTexto(texto: string): string | null {
       .filter((f) => f[0].trim());
     return filas.length ? tablaDeFilas(filas) : null;
   }
-  const filas = texto
-    .split("\n")
-    .map((l) => l.replace(/^\s*(?:[-*•]|\d+\s*[.)\-–])\s*/, "").replace(/[*_#]/g, "").trim())
-    .filter((l) => l && !/^t[oó]picos?\b.*:$/i.test(l))
-    .map((l) => {
-      const m = l.match(/^(.+?)\s*(?::|\s[—–-]\s)\s*(.+)$/);
-      return m ? [m[1].trim(), m[2].trim(), ""] : [l, "", ""];
-    });
+  const filas: string[][] = [];
+  for (const crudo of texto.split("\n")) {
+    const l = crudo
+      .replace(/^\s*(?:[-*•]|\d+\s*[.)\-–])\s*/, "")
+      .replace(/[*_#]/g, "")
+      .trim();
+    if (!l || /^t[oó]picos\b/i.test(l) || /^t[oó]pico\b.*:$/i.test(l)) continue;
+    // «Abarca: …» y «Quiénes lo tocaron: …» son datos del tópico anterior, no tópicos nuevos.
+    const abarca = l.match(/^(?:qu[eé]\s+)?(?:abarca|descripci[oó]n|alcance)\s*[:\-–—]\s*(.*)$/i);
+    const quienes = l.match(/^(?:qui[eé]nes?(?:\s+lo\s+tocaron)?|autores?|participantes?)\s*[:\-–—]\s*(.*)$/i);
+    if (abarca || quienes) {
+      const ultima = filas[filas.length - 1];
+      if (ultima) {
+        const k = abarca ? 1 : 2;
+        const valor = (abarca ?? quienes)![1].trim();
+        ultima[k] = [ultima[k], valor].filter(Boolean).join(" ");
+      }
+      continue;
+    }
+    const sinPrefijo = l.replace(/^t[oó]pico\s+\d+\s*(?:[·:.\-–—]\s*)?/i, "").trim() || l;
+    const m = sinPrefijo.match(/^(.+?)\s*(?::|\s[—–-]\s)\s*(.+)$/);
+    filas.push(m ? [m[1].trim(), m[2].trim(), ""] : [sinPrefijo, "", ""]);
+  }
   return filas.length ? tablaDeFilas(filas) : null;
 }
