@@ -207,7 +207,9 @@ export interface MaterialPaso {
 function insumosDe(material: MaterialPaso, tipo: TipoInsumo): string {
   return material.insumos
     .filter((i) => i.tipo === tipo)
-    .map((i) => `"${i.nombre}"\n\n${i.texto}`)
+    // Si el documento se cargó por link, el nombre es la dirección: la IA no puede abrir links y
+    // lo tomaba como «enlace no accesible». El texto ya viene incluido, así que no se le muestra el link.
+    .map((i) => `"${/^https?:\/\//i.test(i.nombre.trim()) ? "Documento cargado por link (el texto ya está incluido abajo)" : i.nombre}"\n\n${i.texto}`)
     .join("\n\n=====\n\n");
 }
 
