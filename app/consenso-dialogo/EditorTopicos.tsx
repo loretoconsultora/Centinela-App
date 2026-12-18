@@ -14,14 +14,25 @@ import {
 
 const campo = "w-full rounded-[8px] border border-border bg-background px-2 py-1.5 text-sm text-foreground";
 
-// Paso 1A: la lista de tópicos con un lápiz (editar) y un bote de basura (borrar) por fila.
+// Paso 1A (y paso 7): la tabla con un lápiz (editar) y un bote de basura (borrar) por fila.
 // Cada cambio se guarda de inmediato. Cuando el paso está aprobado, se muestra sin controles.
 export function EditorTopicos({
   tabla,
   editable,
   ocupado,
   onGuardar,
+  nombre = "tópico",
+  nombres = "tópicos",
+  rotulo,
+  opciones,
 }: {
+  /** Cómo se llama cada fila en los textos («tópico» en el paso 1A, «fila» en el paso 7). */
+  nombre?: string;
+  nombres?: string;
+  /** Texto que identifica una fila (por defecto, su primera columna editable). */
+  rotulo?: (fila: string[]) => string;
+  /** Columnas con lista de opciones (índice → valores), por ejemplo «Estado» en el paso 7. */
+  opciones?: Record<number, string[]>;
   tabla: TablaTopicos;
   editable: boolean;
   ocupado: boolean;
@@ -46,6 +57,7 @@ export function EditorTopicos({
   }, [marcados, total]);
   const columnaNumero = /^(n\.?\s*[º°o]|#|n[úu]m)/i.test(tabla.encabezado[0] ?? "");
   const primeraEditable = columnaNumero ? 1 : 0;
+  const rot = (f: string[]) => (rotulo ? rotulo(f) : f[primeraEditable] ?? "");
 
   async function guardar(t: TablaTopicos) {
     return onGuardar(escribirTablaTopicos(t));
@@ -63,10 +75,10 @@ export function EditorTopicos({
               disabled={ocupado}
               onChange={(e) => setMarcados(e.target.checked ? new Set(tabla.filas.map((_, i) => i)) : new Set())}
             />
-            Seleccionar todos
+            {nombre === "fila" ? "Seleccionar todas" : "Seleccionar todos"}
           </label>
           <span className="text-xs text-foreground-muted">
-            {marcados.size === 0 ? "Marca los tópicos que quieras borrar." : `${marcados.size} de ${total} seleccionados`}
+            {marcados.size === 0 ? `Marca ${nombres === "tópicos" ? "los tópicos" : "las filas"} que quieras borrar.` : `${marcados.size} de ${total} seleccionados`}
           </span>
           {marcados.size > 0 && (
             <>
@@ -76,8 +88,8 @@ export function EditorTopicos({
                   const n = marcados.size;
                   const aviso =
                     n === total
-                      ? `¿Borrar TODOS los tópicos (${n})? La lista quedará vacía.`
-                      : `¿Borrar ${n} tópico${n === 1 ? "" : "s"} seleccionado${n === 1 ? "" : "s"}?`;
+                      ? `¿Borrar ${nombre === "fila" ? "TODAS las" : "TODOS los"} ${nombres} (${n})? La tabla quedará vacía.`
+                      : `¿Borrar ${n} ${n === 1 ? nombre : nombres} seleccionad${nombre === "fila" ? "a" : "o"}${n === 1 ? "" : "s"}?`;
                   if (confirm(aviso) && (await guardar(quitarFilas(tabla, [...marcados])))) setMarcados(new Set());
                 }}
                 className="inline-flex items-center gap-1.5 rounded-[8px] border border-rojo px-3 py-1.5 text-xs font-medium text-rojo disabled:opacity-40"
@@ -100,7 +112,7 @@ export function EditorTopicos({
                   <input
                     ref={casillaTodos}
                     type="checkbox"
-                    aria-label="Seleccionar todos los tópicos"
+                    aria-label={`Seleccionar ${nombre === "fila" ? "todas las" : "todos los"} ${nombres}`}
                     checked={todos}
                     disabled={ocupado}
                     onChange={(e) => setMarcados(e.target.checked ? new Set(tabla.filas.map((_, i) => i)) : new Set())}
@@ -120,7 +132,7 @@ export function EditorTopicos({
                   <td className="px-2 py-2">
                     <input
                       type="checkbox"
-                      aria-label={`Seleccionar el tópico ${fila[primeraEditable]}`}
+                      aria-label={`Seleccionar ${nombre === "fila" ? "la" : "el"} ${nombre} ${rot(fila)}`}
                       checked={marcados.has(n)}
                       disabled={ocupado}
                       onChange={(e) => {
@@ -139,11 +151,25 @@ export function EditorTopicos({
                         {c < primeraEditable ? (
                           celda
                         ) : (
-                          <textarea
-                            className={`${campo} min-h-16`}
-                            value={valores[c] ?? ""}
-                            onChange={(e) => setValores(valores.map((v, k) => (k === c ? e.target.value : v)))}
-                          />
+                          opciones?.[c] ? (
+                            <select
+                              className={campo}
+                              value={valores[c] ?? ""}
+                              onChange={(e) => setValores(valores.map((v, k) => (k === c ? e.target.value : v)))}
+                            >
+                              {[...new Set([valores[c] ?? "", ...opciones[c]])].filter((o) => o !== "" || !(valores[c] ?? "")).map((o) => (
+                                <option key={o} value={o}>
+                                  {o || "—"}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <textarea
+                              className={`${campo} min-h-16`}
+                              value={valores[c] ?? ""}
+                              onChange={(e) => setValores(valores.map((v, k) => (k === c ? e.target.value : v)))}
+                            />
+                          )
                         )}
                       </td>
                     ))}
@@ -171,8 +197,8 @@ export function EditorTopicos({
                       <td className="px-2 py-2 whitespace-nowrap">
                         <div className="flex gap-1.5">
                           <button
-                            title="Editar este tópico"
-                            aria-label={`Editar el tópico ${fila[primeraEditable]}`}
+                            title={`Editar ${nombre === "fila" ? "esta" : "este"} ${nombre}`}
+                            aria-label={`Editar ${nombre === "fila" ? "la" : "el"} ${nombre} ${rot(fila)}`}
                             disabled={ocupado}
                             onClick={() => {
                               setEditando(n);
@@ -184,11 +210,11 @@ export function EditorTopicos({
                             <IconoLapiz />
                           </button>
                           <button
-                            title="Borrar este tópico"
-                            aria-label={`Borrar el tópico ${fila[primeraEditable]}`}
+                            title={`Borrar ${nombre === "fila" ? "esta" : "este"} ${nombre}`}
+                            aria-label={`Borrar ${nombre === "fila" ? "la" : "el"} ${nombre} ${rot(fila)}`}
                             disabled={ocupado}
                             onClick={async () => {
-                              if (confirm(`¿Borrar el tópico «${fila[primeraEditable]}»?`)) await guardar(quitarFila(tabla, n));
+                              if (confirm(`¿Borrar ${nombre === "fila" ? "la" : "el"} ${nombre} «${rot(fila)}»?`)) await guardar(quitarFila(tabla, n));
                             }}
                             className={BOTON_ICONO}
                           >
@@ -255,7 +281,7 @@ export function EditorTopicos({
           }}
           className="self-start rounded-[10px] border border-border px-3 py-1.5 text-xs font-medium text-foreground"
         >
-          + Agregar un tópico
+          + Agregar {nombre === "fila" ? "una" : "un"} {nombre}
         </button>
       )}
       {tabla.despues && (

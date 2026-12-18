@@ -187,6 +187,18 @@ export function PanelPaso({
           ocupado={ocupado}
           onGuardar={(md) => patch({ resultado: md })}
         />
+      ) : subpaso === "7" && leerTablaTopicos(paso!.resultado!) ? (
+        // Prellenado: lápiz para editar cada fila, bote de basura y selección para borrar varias.
+        <EditorTopicos
+          tabla={leerTablaTopicos(paso!.resultado!)!}
+          editable={puedeCoordinar && !aprobado && paso!.estado !== "corriendo"}
+          ocupado={ocupado}
+          onGuardar={(md) => patch({ resultado: md })}
+          nombre="fila"
+          nombres="filas"
+          rotulo={(f) => `${f[0] ?? ""} · ${f[1] ?? ""}`.slice(0, 120)}
+          opciones={{ 5: ["Dicho con claridad", "Dicho parcialmente", "No se discutió", "Hay posturas distintas"] }}
+        />
       ) : subpaso === "11" ? (
         <div className="flex flex-col gap-4">
           <Markdown texto={partesDe11(paso!.resultado).version} />
