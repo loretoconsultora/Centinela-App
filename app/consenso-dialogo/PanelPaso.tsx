@@ -5,6 +5,7 @@ import { Markdown } from "@/app/components/Markdown";
 import { CargandoPaso } from "@/app/consenso-dialogo/CargandoPaso";
 import { AlternativaPreguntas } from "@/app/consenso-dialogo/AlternativaPreguntas";
 import { EditorTopicos } from "@/app/consenso-dialogo/EditorTopicos";
+import { TopicosPropios } from "@/app/consenso-dialogo/TopicosPropios";
 import { NotasPaso } from "@/app/consenso-dialogo/NotasPaso";
 import { PASOS_POR_ID, disponibilidad, esSinPreguntas, partesDe11, type Subpaso } from "@/lib/consenso/pasos";
 import { leerRevision, tablaDeDecisiones } from "@/lib/consenso/revision";
@@ -279,6 +280,10 @@ export function PanelPaso({
             terminar.
           </p>
         </div>
+      )}
+
+      {subpaso === "1A" && puedeCoordinar && paso?.estado !== "corriendo" && !corriendo && (
+        <TopicosPropios corridaId={corridaId} hayLista={tieneResultado} onCambio={onCambio} />
       )}
 
       {subpaso === "5" && puedeCoordinar && paso?.estado !== "corriendo" && !corriendo && (

@@ -87,3 +87,40 @@ export function cambiarFila(t: TablaTopicos, indice: number, valores: string[]):
 export function agregarFila(t: TablaTopicos, valores: string[]): TablaTopicos {
   return renumerar({ ...t, filas: [...t.filas, valores] });
 }
+
+const ENCABEZADO_PROPIOS = ["N.º", "Tópico", "Qué abarca (una línea)", "Quiénes lo tocaron"];
+const tablaDeFilas = (filas: string[][]): string =>
+  escribirTablaTopicos({
+    antes: "",
+    encabezado: ENCABEZADO_PROPIOS,
+    filas: filas.map((f) => ["", f[0].trim(), f[1].trim(), f[2].trim()]),
+    despues: "",
+  });
+
+/**
+ * Convierte la lista de tópicos que carga la persona en la tabla del paso 1A.
+ * Acepta una tabla markdown con una columna de tópico, o una lista de líneas
+ * («1. Definición de inclusión: qué abarca», «- Formación docente», …).
+ * Devuelve null si no encuentra ningún tópico.
+ */
+export function topicosDeTexto(texto: string): string | null {
+  const t = leerTablaTopicos(texto);
+  if (t && t.filas.length) {
+    const iTop = t.encabezado.findIndex((c) => /t[oó]pico/i.test(c));
+    const iQue = t.encabezado.findIndex((c) => /(qu[eé] abarca|descripci|alcance)/i.test(c));
+    const iQui = t.encabezado.findIndex((c) => /(qui[eé]n|autor|participa)/i.test(c));
+    const filas = t.filas
+      .map((f) => [f[iTop] ?? "", iQue >= 0 ? f[iQue] ?? "" : "", iQui >= 0 ? f[iQui] ?? "" : ""])
+      .filter((f) => f[0].trim());
+    return filas.length ? tablaDeFilas(filas) : null;
+  }
+  const filas = texto
+    .split("\n")
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d+\s*[.)\-–])\s*/, "").replace(/[*_#]/g, "").trim())
+    .filter((l) => l && !/^t[oó]picos?\b.*:$/i.test(l))
+    .map((l) => {
+      const m = l.match(/^(.+?)\s*(?::|\s[—–-]\s)\s*(.+)$/);
+      return m ? [m[1].trim(), m[2].trim(), ""] : [l, "", ""];
+    });
+  return filas.length ? tablaDeFilas(filas) : null;
+}
