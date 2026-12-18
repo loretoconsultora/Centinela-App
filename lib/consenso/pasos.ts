@@ -15,7 +15,7 @@ import {
   SIN_PREGUNTAS,
 } from "./prompts";
 import { filasParaRedaccion, excluidasDeRedaccion, filtrarPorTopicos, topicosARedactar } from "./exclusiones";
-import { filasValidadas, leerRevision, restoDelPaso7, revisionAMarkdown } from "./revision";
+import { leerRevision, restoDelPaso7, revisionAMarkdown } from "./revision";
 import { DECISION_LABEL, type Comentario, type ContextoCorrida, type Dimension, type EstadoPaso, type TipoInsumo } from "./tipos";
 
 export type Subpaso = "1A" | "1B" | "2" | "3" | "4" | "5" | "7" | "8" | "9A" | "9B" | "10" | "11";
