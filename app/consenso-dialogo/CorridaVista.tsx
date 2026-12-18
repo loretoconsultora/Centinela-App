@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PlataformaShell } from "@/app/components/PlataformaShell";
 import { CorridaCompleta } from "@/app/consenso-dialogo/CorridaCompleta";
+import { ContextoPanel } from "@/app/consenso-dialogo/ContextoPanel";
 import { CAMPOS_REUNION, InsumosPanel } from "@/app/consenso-dialogo/InsumosPanel";
 import { PanelComentarios } from "@/app/consenso-dialogo/PanelComentarios";
 import { PanelRevision } from "@/app/consenso-dialogo/PanelRevision";
@@ -150,6 +151,7 @@ function Contenido({ id }: { id: string }) {
             </div>
           </details>
         )}
+        {actual?.numero === 9 && detalle.puedeCoordinar && <ContextoPanel detalle={detalle} onCambio={cargar} />}
         {actual?.numero === 10 && <PanelComentarios detalle={detalle} onCambio={cargar} />}
         {actual?.numero === 11 && <PanelValidacion detalle={detalle} onCambio={cargar} />}
         {actual?.pasos.map((sub) => {

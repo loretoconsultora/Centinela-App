@@ -74,7 +74,7 @@ export function bloquesDeMarkdown(md: string): Bloque[] {
 export interface DatosExport {
   titulo: string;
   subtitulo: string; // p. ej. dimensión
-  parte: "conclusion" | "anexo" | "borrador" | "compilado";
+  parte: "conclusion" | "anexo" | "borrador" | "compilado" | "tabla";
   responsable: string;
   fecha: string;
   markdown: string;
@@ -84,6 +84,7 @@ const NOMBRE_PARTE = {
   conclusion: "Conclusión final",
   anexo: "Anexo de pendientes",
   borrador: "Borrador para comentarios",
+  tabla: "Tabla de decisiones",
   compilado: "Compilado de conclusiones",
 } as const;
 

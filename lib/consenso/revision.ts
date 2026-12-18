@@ -181,6 +181,20 @@ export function revisionAMarkdown(r: Revision, solo: "validadas" | "todas" = "to
   return [enc, sep, ...cuerpo].join("\n");
 }
 
+/**
+ * Vista en tabla del papel de trabajo: una fila por decisión validada, en el orden de los
+ * tópicos (✔ validada tal cual, ✎ validada con cambios). Sale directo del paso 8, sin IA.
+ */
+export function tablaDeDecisiones(r: Revision): string {
+  const enc = "| Tópico | Pregunta | Decisión final | Dónde se concreta | Anexo |";
+  const sep = "|---|---|---|---|---|";
+  const cuerpo = filasValidadas(r).map(
+    (f) =>
+      `| ${celda(f.topico)} | ${celda(f.pregunta)} | ${celda(f.decision)}${f.marca === "editado" ? " ✎" : ""} | ${celda(f.donde) || "—"} | ${f.anexo ? "Sí" : "No"} |`
+  );
+  return [enc, sep, ...cuerpo].join("\n");
+}
+
 /** Texto para mostrar un paso 8 guardado (JSON) como tabla en la vista completa. */
 export function textoVisibleDePaso8(resultado: string): string {
   const r = leerRevision(resultado);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ContextoPendiente, formDeEntrada, type BorradorEntrada } from "@/app/consenso-dialogo/ContextoPanel";
 import { SelectorRevisores } from "@/app/consenso-dialogo/SelectorRevisores";
 import { TIPOLOGIAS, type Dimension, type Tipologia } from "@/lib/consenso/tipos";
 
@@ -33,7 +34,10 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
   const [tema, setTema] = useState("");
   const [pregunta, setPregunta] = useState("");
   const [profesionales, setProfesionales] = useState("");
-  const [decisiones, setDecisiones] = useState("");
+  const [entradas, setEntradas] = useState<Record<"decision_previa" | "info_complementaria", BorradorEntrada[]>>({
+    decision_previa: [],
+    info_complementaria: [],
+  });
   const [modo, setModo] = useState<Modo>("link");
   const [link, setLink] = useState("");
   const [archivo, setArchivo] = useState<File | null>(null);
@@ -85,7 +89,6 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
           tema,
           pregunta_detonadora: pregunta,
           profesionales,
-          decisiones_cerradas: decisiones,
         }),
       });
       const data = await res.json();
@@ -102,6 +105,22 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
         // La corrida ya existe: se abre para reintentar la carga del documento.
         const motivo = d?.error || `El servidor no alcanzó a leer el documento (código ${up.status}).`;
         router.push(`/consenso-dialogo/${data.id}?aviso=${encodeURIComponent(motivo)}`);
+        return;
+      }
+      // Las decisiones tomadas y la información complementaria se guardan ya con la corrida creada.
+      const fallos: string[] = [];
+      for (const tipo of ["decision_previa", "info_complementaria"] as const) {
+        for (const e of entradas[tipo]) {
+          const r = await fetch(`/api/consenso/corridas/${data.id}/insumos`, { method: "POST", body: formDeEntrada(tipo, e) });
+          if (!r.ok) {
+            const d = await r.json().catch(() => null);
+            fallos.push(`«${e.nombre.trim() || e.archivo?.name || "entrada"}»: ${d?.error || `código ${r.status}`}`);
+          }
+        }
+      }
+      if (fallos.length) {
+        const aviso = `La corrida se creó, pero no se pudo guardar parte del contexto (${fallos.join("; ")}). Vuelve a cargarlo en la pestaña del papel de trabajo.`;
+        router.push(`/consenso-dialogo/${data.id}?aviso=${encodeURIComponent(aviso)}`);
         return;
       }
       router.push(`/consenso-dialogo/${data.id}`);
@@ -278,9 +297,9 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
         <SelectorRevisores personas={personasConAcceso} elegidas={revisores} onCambio={setRevisores} />
       </fieldset>
 
-      <details className="rounded-[10px] border border-border p-4">
+      <details open className="rounded-[10px] border border-border p-4">
         <summary className="cursor-pointer text-sm font-medium text-foreground">
-          Contexto de la corrida (opcional, mejora los resultados)
+          Contexto de la corrida (opcional, mejora los resultados y alimenta el papel de trabajo)
         </summary>
         <div className="mt-4 flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
@@ -295,10 +314,7 @@ export function NuevaCorrida({ onCancelar }: { onCancelar: () => void }) {
             Profesionales que participaron
             <input className={campo} value={profesionales} onChange={(e) => setProfesionales(e.target.value)} />
           </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-            Decisiones ya cerradas en dimensiones anteriores
-            <textarea className={`${campo} min-h-24`} value={decisiones} onChange={(e) => setDecisiones(e.target.value)} />
-          </label>
+          <ContextoPendiente entradas={entradas} onCambio={setEntradas} />
         </div>
       </details>
 

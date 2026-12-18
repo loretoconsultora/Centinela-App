@@ -9,11 +9,13 @@ import {
   type DatosExport,
 } from "@/lib/consenso/exportar";
 import { partesDe11 } from "@/lib/consenso/pasos";
+import { leerRevision, tablaDeDecisiones } from "@/lib/consenso/revision";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
 
-// Descargas en Word o PDF. ?parte=conclusion|borrador|anexo|plantilla&formato=docx|pdf
+// Descargas en Word o PDF. ?parte=conclusion|borrador|anexo|tabla|plantilla&formato=docx|pdf
+//  · tabla: la tabla de decisiones del paso 8 (vista en tabla del papel de trabajo).
 //  · conclusion: la versión corregida (paso 11); si todavía no existe, el borrador (9A).
 //  · borrador: el borrador del paso 9A, para compartirlo con quien revisa sin conexión.
 //  · anexo: el anexo de pendientes (9B), solo coordinación.
@@ -30,7 +32,7 @@ export async function GET(
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Corrida no encontrada." }, { status: 404 });
 
   const q = request.nextUrl.searchParams.get("parte");
-  const pedida = q === "anexo" || q === "borrador" || q === "plantilla" ? q : "conclusion";
+  const pedida = q === "anexo" || q === "borrador" || q === "plantilla" || q === "tabla" ? q : "conclusion";
   const formato = request.nextUrl.searchParams.get("formato") === "pdf" ? "pdf" : "docx";
   if (pedida === "anexo" && !ctx.puedeCoordinar) {
     return NextResponse.json({ error: "El anexo es solo para la coordinación." }, { status: 403 });
@@ -45,7 +47,7 @@ export async function GET(
     .from("consenso_pasos")
     .select("subpaso, resultado, estado, desactualizado, revisado_en, updated_at")
     .eq("corrida_id", id)
-    .in("subpaso", ["9A", "9B", "11"]);
+    .in("subpaso", ["8", "9A", "9B", "11"]);
   const paso = (k: string) => (pasos ?? []).find((p) => p.subpaso === k);
   const vigente = (k: string) => paso(k)?.estado === "aprobado" && !paso(k)?.desactualizado && !!paso(k)?.resultado;
   const fechaDe = (k: string) => {
@@ -77,6 +79,25 @@ export async function GET(
       responsable: base.corrida.responsable_nombre,
     });
     return descarga(archivo, WORD, "Plantilla_de_comentarios.docx");
+  }
+
+  // La tabla de decisiones sale del paso 8 y es solo para la coordinación.
+  if (pedida === "tabla") {
+    if (!ctx.puedeCoordinar) {
+      return NextResponse.json({ error: "La tabla de decisiones es solo para la coordinación." }, { status: 403 });
+    }
+    const rev = leerRevision(paso("8")?.resultado);
+    if (!rev) return NextResponse.json({ error: "Todavía no hay decisiones validadas en el paso 8." }, { status: 404 });
+    const datosTabla: DatosExport = {
+      titulo: base.corrida.titulo,
+      subtitulo: base.dimension.nombre,
+      parte: "tabla",
+      responsable: base.corrida.responsable_nombre,
+      fecha: fechaDe("8"),
+      markdown: tablaDeDecisiones(rev),
+    };
+    const archivoTabla = formato === "pdf" ? await generarPdf(datosTabla) : await generarDocx(datosTabla);
+    return descarga(archivoTabla, formato === "pdf" ? "application/pdf" : WORD, nombreArchivo(datosTabla, formato));
   }
 
   // Qué texto se baja y cómo se llama.

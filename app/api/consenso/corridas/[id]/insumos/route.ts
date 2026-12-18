@@ -7,7 +7,9 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 
 export const maxDuration = 300;
 
-const TIPOS_ACEPTADOS: TipoInsumo[] = ["debate", "planeacion_macro", "ejes_transversales", "transcripcion", "notas_manuales", "documento_apoyo", "cuadro_previo"];
+const TIPOS_ACEPTADOS: TipoInsumo[] = ["debate", "planeacion_macro", "ejes_transversales", "transcripcion", "notas_manuales", "documento_apoyo", "cuadro_previo", "decision_previa", "info_complementaria"];
+// Estos dos admiten varias entradas y cada una trae su casilla «usar en la redacción».
+const TIPOS_CONTEXTO: TipoInsumo[] = ["decision_previa", "info_complementaria"];
 
 // Carga un insumo: archivo, link de Drive (recomendado) o texto pegado.
 export async function POST(
@@ -66,11 +68,13 @@ export async function POST(
       return NextResponse.json({ error: "No se pudo leer texto del documento." }, { status: 400 });
     }
 
-    // Un solo insumo por tipo: el nuevo reemplaza al anterior.
-    await admin.from("consenso_insumos").delete().eq("corrida_id", id).eq("tipo", tipo);
+    // Un solo insumo por tipo: el nuevo reemplaza al anterior (salvo el contexto: varias entradas).
+    const esContexto = TIPOS_CONTEXTO.includes(tipo as TipoInsumo);
+    if (!esContexto) await admin.from("consenso_insumos").delete().eq("corrida_id", id).eq("tipo", tipo);
     const { error } = await admin.from("consenso_insumos").insert({
       corrida_id: id,
       tipo,
+      ...(esContexto ? { usar_en_redaccion: form.get("usar") === "1" } : {}),
       nombre: nombre.slice(0, 200),
       texto_extraido: resultado.texto,
       advertencia: resultado.advertencia ?? null,
@@ -82,6 +86,8 @@ export async function POST(
     // Si cambió el debate, todo lo calculado a partir de él queda desactualizado.
     if (tipo === "debate") await marcarSiguientesDesactualizados(admin, id, "1A");
     // Si cambió lo dicho en la reunión, el prellenado y lo que sigue quedan desactualizados.
+    // Si cambió el contexto, la redacción (paso 9 en adelante) queda desactualizada.
+    if (esContexto) await marcarSiguientesDesactualizados(admin, id, "8");
     if (tipo === "transcripcion" || tipo === "notas_manuales" || tipo === "documento_apoyo" || tipo === "cuadro_previo") await marcarSiguientesDesactualizados(admin, id, "5");
     return NextResponse.json({ ok: true });
   } catch (e) {
@@ -104,6 +110,49 @@ export async function DELETE(
   if (!UUID_RE.test(id) || !UUID_RE.test(insumoId)) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
-  await crearClienteAdmin().from("consenso_insumos").delete().eq("id", insumoId).eq("corrida_id", id);
+  const admin = crearClienteAdmin();
+  const { data: borrado } = await admin
+    .from("consenso_insumos")
+    .delete()
+    .eq("id", insumoId)
+    .eq("corrida_id", id)
+    .select("tipo");
+  if (borrado?.some((b) => TIPOS_CONTEXTO.includes(b.tipo as TipoInsumo))) {
+    await marcarSiguientesDesactualizados(admin, id, "8");
+  }
+  return NextResponse.json({ ok: true });
+}
+
+// Marca o desmarca «usar en la redacción» de una entrada de contexto.
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const ctx = await sesionConsenso();
+  if ("error" in ctx) return ctx.error;
+  if (!ctx.puedeCoordinar) {
+    return NextResponse.json({ error: "Solo la coordinación puede cambiar el contexto." }, { status: 403 });
+  }
+  const { id } = await params;
+  const insumoId = request.nextUrl.searchParams.get("insumo") ?? "";
+  if (!UUID_RE.test(id) || !UUID_RE.test(insumoId)) {
+    return NextResponse.json({ error: "No encontrado." }, { status: 404 });
+  }
+  let usar = false;
+  try {
+    usar = (await request.json()).usar_en_redaccion === true;
+  } catch {
+    return NextResponse.json({ error: "Petición inválida." }, { status: 400 });
+  }
+  const admin = crearClienteAdmin();
+  const { data } = await admin
+    .from("consenso_insumos")
+    .update({ usar_en_redaccion: usar })
+    .eq("id", insumoId)
+    .eq("corrida_id", id)
+    .in("tipo", TIPOS_CONTEXTO)
+    .select("id");
+  if (!data?.length) return NextResponse.json({ error: "No encontrado." }, { status: 404 });
+  await marcarSiguientesDesactualizados(admin, id, "8");
   return NextResponse.json({ ok: true });
 }

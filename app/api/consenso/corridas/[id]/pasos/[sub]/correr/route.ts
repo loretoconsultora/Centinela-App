@@ -10,6 +10,7 @@ import {
   PASOS_POR_ID,
   construirMensaje,
   construirSistema,
+  contextoConDecisiones,
   disponibilidad,
   esSubpaso,
   topeTokens,
@@ -67,7 +68,7 @@ export async function POST(
   const { corrida, dimension } = base;
 
   const [{ data: insumos }, { data: pasos }] = await Promise.all([
-    admin.from("consenso_insumos").select("tipo, nombre, texto_extraido").eq("corrida_id", id),
+    admin.from("consenso_insumos").select("*").eq("corrida_id", id),
     admin.from("consenso_pasos").select("*").eq("corrida_id", id),
   ]);
 
@@ -143,11 +144,14 @@ export async function POST(
     titulo: corrida.titulo,
     responsable: corrida.responsable_nombre,
     dimension,
-    contexto: corrida.contexto,
+    contexto: contextoConDecisiones(
+      corrida.contexto,
+      (insumos ?? []).map((i) => ({ tipo: i.tipo as TipoInsumo, nombre: i.nombre, texto: i.texto_extraido }))
+    ),
     casoEspecial: corrida.caso_especial,
   });
   const mensaje = construirMensaje(sub as Subpaso, {
-    insumos: (insumos ?? []).map((i) => ({ tipo: i.tipo as TipoInsumo, nombre: i.nombre, texto: i.texto_extraido })),
+    insumos: (insumos ?? []).map((i) => ({ tipo: i.tipo as TipoInsumo, nombre: i.nombre, texto: i.texto_extraido, usar: !!i.usar_en_redaccion })),
     resultados,
     notas,
     comentarios,

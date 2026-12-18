@@ -69,7 +69,7 @@ export async function cargarDetalle(
   const [{ data: insumos }, { data: pasos }, { data: comentarios }] = await Promise.all([
     admin
       .from("consenso_insumos")
-      .select("id, tipo, nombre, texto_extraido, origen_url, advertencia, created_at")
+      .select("*")
       .eq("corrida_id", id)
       .order("created_at"),
     admin.from("consenso_pasos").select("*").eq("corrida_id", id),
@@ -111,6 +111,7 @@ export async function cargarDetalle(
     caracteres: (i.texto_extraido as string).length,
     origen_url: (i.origen_url as string | null) ?? null,
     advertencia: i.advertencia,
+    usar_en_redaccion: !!i.usar_en_redaccion,
     created_at: i.created_at,
   }));
   const tokens = pasosOut.reduce((s, p) => s + p.tokens_entrada + p.tokens_salida, 0);

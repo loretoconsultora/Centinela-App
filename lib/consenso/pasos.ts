@@ -94,6 +94,8 @@ const NOMBRE_INSUMO: Record<TipoInsumo, string> = {
   notas_manuales: "las notas manuales",
   documento_apoyo: "el documento de apoyo",
   cuadro_previo: "el cuadro o las respuestas previas",
+  decision_previa: "las decisiones tomadas",
+  info_complementaria: "la información complementaria",
 };
 
 /** ¿Se puede correr este paso ahora? Si no, dice por qué. */
@@ -156,8 +158,43 @@ export function construirSistema({ titulo, responsable, dimension, contexto, cas
   return partes.join("\n\n");
 }
 
+/** Tope de texto de las decisiones cargadas que se suma al contexto de todos los pasos. */
+const MAX_DECISIONES = 20000;
+
+/**
+ * Las «decisiones tomadas» cargadas como entradas (a mano o en archivo) se suman a las
+ * «decisiones ya cerradas» que van en el contexto de todos los pasos.
+ */
+export function contextoConDecisiones(
+  contexto: ContextoCorrida,
+  insumos: { tipo: TipoInsumo; nombre: string; texto: string }[]
+): ContextoCorrida {
+  const extra = insumos
+    .filter((i) => i.tipo === "decision_previa")
+    .map((i) => `«${i.nombre}»: ${i.texto.trim()}`);
+  if (!extra.length) return contexto;
+  const base = contexto.decisiones_cerradas?.trim();
+  const texto = [base, ...extra].filter(Boolean).join("\n\n");
+  return {
+    ...contexto,
+    decisiones_cerradas: texto.length > MAX_DECISIONES ? `${texto.slice(0, MAX_DECISIONES)}\n[…recortado]` : texto,
+  };
+}
+
+/** Entradas de contexto marcadas para integrarse en la redacción del paso 9. */
+function contextoParaRedaccion(material: MaterialPaso): string[] {
+  const bloque = (tipo: TipoInsumo, titulo: string) => {
+    const e = material.insumos.filter((i) => i.tipo === tipo && i.usar);
+    return e.length ? `${titulo}\n\n${e.map((i) => `«${i.nombre}»\n${i.texto.trim()}`).join("\n\n=====\n\n")}` : "";
+  };
+  return [
+    bloque("decision_previa", "DECISIONES TOMADAS (contexto previo para integrar en la redacción)"),
+    bloque("info_complementaria", "INFORMACIÓN COMPLEMENTARIA (contexto previo para integrar en la redacción)"),
+  ].filter(Boolean);
+}
+
 export interface MaterialPaso {
-  insumos: { tipo: TipoInsumo; nombre: string; texto: string }[];
+  insumos: { tipo: TipoInsumo; nombre: string; texto: string; usar?: boolean }[];
   /** Resultados vigentes de pasos anteriores, por subpaso. */
   resultados: Partial<Record<Subpaso, string>>;
   /** Notas manuales escritas en la plataforma (pasos 4 y 5). */
@@ -257,6 +294,7 @@ export function construirMensaje(subpaso: Subpaso, material: MaterialPaso): stri
         `TABLA DE REVISIÓN (paso 8, solo las filas con check ✔ o ✎):\n\n${validadas}`,
         `TABLAS ORGANIZADAS (pasos 2 y 3: idea, autor, sustento, cita y nivel):\n\n${r["3"] ?? r["2"] ?? ""}`,
         `COINCIDENCIAS Y CONTRASTES (paso 4):\n\n${r["4"] ?? ""}`,
+        ...contextoParaRedaccion(material),
         "---",
         PROMPTS["9A"],
       ].join("\n\n");

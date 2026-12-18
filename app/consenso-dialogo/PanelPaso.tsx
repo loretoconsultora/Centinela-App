@@ -7,6 +7,7 @@ import { AlternativaPreguntas } from "@/app/consenso-dialogo/AlternativaPregunta
 import { EditorTopicos } from "@/app/consenso-dialogo/EditorTopicos";
 import { NotasPaso } from "@/app/consenso-dialogo/NotasPaso";
 import { PASOS_POR_ID, disponibilidad, esSinPreguntas, partesDe11, type Subpaso } from "@/lib/consenso/pasos";
+import { leerRevision, tablaDeDecisiones } from "@/lib/consenso/revision";
 import { leerTablaTopicos } from "@/lib/consenso/topicos";
 import type { CorridaDetalle, PasoGuardado } from "@/lib/consenso/tipos";
 
@@ -47,6 +48,8 @@ export function PanelPaso({
   const [editando, setEditando] = useState(false);
   const [borrador, setBorrador] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  // Paso 9A: papel de trabajo (texto corrido) o tabla de decisiones.
+  const [vista9, setVista9] = useState<"papel" | "tabla">("papel");
 
   useEffect(() => {
     if (!corriendo) return;
@@ -147,6 +150,8 @@ export function PanelPaso({
   const esFinal = subpaso === "9A" || subpaso === "9B" || subpaso === "11";
   const aprobado = paso?.estado === "aprobado" && !paso.desactualizado;
   const mostrarNotas = subpaso === "4" || subpaso === "5";
+  const rev8 = subpaso === "9A" ? leerRevision(detalle.pasos.find((p) => p.subpaso === "8")?.resultado) : null;
+  const tabla9 = rev8 ? tablaDeDecisiones(rev8) : "";
 
   const resultado = tieneResultado ? (
     editando ? (
@@ -191,6 +196,36 @@ export function PanelPaso({
                 <Markdown texto={partesDe11(paso!.resultado).cambios} />
               </div>
             </details>
+          )}
+        </div>
+      ) : subpaso === "9A" ? (
+        <div className="flex flex-col gap-3">
+          <div className="inline-flex self-start rounded-[10px] border border-border p-0.5 text-sm" role="tablist" aria-label="Vista del papel de trabajo">
+            {(
+              [
+                ["papel", "Papel de trabajo"],
+                ["tabla", "Tabla de decisiones"],
+              ] as const
+            ).map(([v, t]) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={vista9 === v}
+                onClick={() => setVista9(v)}
+                className={`rounded-[8px] px-3 py-1.5 font-medium ${vista9 === v ? "bg-foreground text-white" : "text-foreground-muted"}`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          {vista9 === "papel" ? (
+            <Markdown texto={paso!.resultado!} />
+          ) : tabla9 ? (
+            <div className="overflow-x-auto">
+              <Markdown texto={tabla9} />
+            </div>
+          ) : (
+            <p className="text-sm text-foreground-muted">Todavía no hay decisiones validadas en el paso 8.</p>
           )}
         </div>
       ) : (
@@ -317,18 +352,31 @@ export function PanelPaso({
         </p>
       )}
       {esFinal && tieneResultado && puedeCoordinar && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-foreground-muted">
-            {subpaso === "9A" ? "Descargar el borrador:" : aprobado ? "Descargar:" : "Descargar (sin aprobar):"}
-          </span>
-          {(["docx", "pdf"] as const).map((f) => (
-            <a
-              key={f}
-              href={`/api/consenso/corridas/${corridaId}/descargar?parte=${subpaso === "9B" ? "anexo" : subpaso === "9A" ? "borrador" : "conclusion"}&formato=${f}`}
-              className={`${BOTON} border border-border text-foreground`}
-            >
-              {f === "docx" ? "Word (.docx)" : "PDF"}
-            </a>
+        <div className="flex flex-col gap-2">
+          {(subpaso === "9A"
+            ? [
+                { parte: "borrador", texto: "Descargar el papel de trabajo (para el equipo):" },
+                ...(tabla9 ? [{ parte: "tabla", texto: "Descargar la tabla de decisiones:" }] : []),
+              ]
+            : [
+                {
+                  parte: subpaso === "9B" ? "anexo" : "conclusion",
+                  texto: aprobado ? "Descargar:" : "Descargar (sin aprobar):",
+                },
+              ]
+          ).map((d) => (
+            <div key={d.parte} className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-foreground-muted">{d.texto}</span>
+              {(["docx", "pdf"] as const).map((f) => (
+                <a
+                  key={f}
+                  href={`/api/consenso/corridas/${corridaId}/descargar?parte=${d.parte}&formato=${f}`}
+                  className={`${BOTON} border border-border text-foreground`}
+                >
+                  {f === "docx" ? "Word (.docx)" : "PDF"}
+                </a>
+              ))}
+            </div>
           ))}
         </div>
       )}

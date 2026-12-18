@@ -7,7 +7,9 @@ export type TipoInsumo =
   | "transcripcion"
   | "notas_manuales"
   | "documento_apoyo"
-  | "cuadro_previo";
+  | "cuadro_previo"
+  | "decision_previa"
+  | "info_complementaria";
 
 export const TIPO_INSUMO_LABEL: Record<TipoInsumo, string> = {
   debate: "Documento de debate",
@@ -17,6 +19,8 @@ export const TIPO_INSUMO_LABEL: Record<TipoInsumo, string> = {
   notas_manuales: "Notas manuales",
   documento_apoyo: "Documento de apoyo",
   cuadro_previo: "Cuadro o respuestas previas",
+  decision_previa: "Decisiones tomadas",
+  info_complementaria: "Información complementaria",
 };
 
 export type EstadoPaso = "pendiente" | "corriendo" | "por_revisar" | "aprobado";
@@ -95,6 +99,8 @@ export interface InsumoResumen {
   /** Link de Drive de donde se leyó; nulo si fue archivo o texto pegado. */
   origen_url: string | null;
   advertencia: string | null;
+  /** Solo decisiones tomadas / información complementaria: se integra en la redacción del paso 9. */
+  usar_en_redaccion: boolean;
   created_at: string;
 }
 
