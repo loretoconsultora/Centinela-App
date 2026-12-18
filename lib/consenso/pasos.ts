@@ -7,9 +7,11 @@
 
 import {
   CASO_ESPECIAL_CULTURA_ESCOLAR,
+  PROMPT_7_SIN_PREGUNTAS,
   PROMPTS,
   REGLAS_FIJAS,
   SEPARADOR_CAMBIOS,
+  SIN_PREGUNTAS,
 } from "./prompts";
 import { filasValidadas, leerRevision, restoDelPaso7, revisionAMarkdown } from "./revision";
 import { DECISION_LABEL, type Comentario, type ContextoCorrida, type Dimension, type EstadoPaso, type TipoInsumo } from "./tipos";
@@ -107,9 +109,19 @@ export function disponibilidad(
   for (const req of def.requiere) {
     const p = pasos[req];
     if (!p || p.estado !== "aprobado" || p.desactualizado) {
+      const d = PASOS_POR_ID[req];
+      if (d.autoAprobar) {
+        // Los pasos 2 y 3 no se aprueban a mano: su palomita aparece cuando terminan de correr.
+        const motivo = !p || !p.estado || p.estado === "pendiente"
+          ? `Primero hay que correr el paso ${d.subpaso} (${d.titulo}).`
+          : p.desactualizado
+            ? `El paso ${d.subpaso} (${d.titulo}) quedó desactualizado. Vuelve a correrlo en su pestaña.`
+            : `El paso ${d.subpaso} (${d.titulo}) todavía no tiene la palomita ✔, es decir, no terminó de correr. Vuelve a correrlo en su pestaña.`;
+        return { puede: false, motivo };
+      }
       return {
         puede: false,
-        motivo: `Primero hay que aprobar el paso ${PASOS_POR_ID[req].subpaso} (${PASOS_POR_ID[req].titulo}).`,
+        motivo: `Primero hay que aprobar el paso ${d.subpaso} (${d.titulo}).`,
       };
     }
   }
@@ -194,12 +206,15 @@ export function construirMensaje(subpaso: Subpaso, material: MaterialPaso): stri
       ].filter(Boolean);
       const notasDoc = insumosDe(material, "notas_manuales");
       const notas = [...notasApp, notasDoc].filter(Boolean).join("\n\n");
+      const sinPreguntas = (r["5"] ?? "").trim().startsWith(SIN_PREGUNTAS.slice(0, 40));
       return [
-        `PREGUNTAS ORIENTADORAS (paso 5, aprobadas):\n\n${r["5"] ?? ""}`,
+        sinPreguntas
+          ? `TÓPICOS (paso 1A, aprobados):\n\n${r["1A"] ?? ""}\n\nNo hay preguntas orientadoras: la reunión se hizo antes de tenerlas o con otras preguntas.`
+          : `PREGUNTAS ORIENTADORAS (paso 5, aprobadas):\n\n${r["5"] ?? ""}`,
         `TRANSCRIPCIÓN DE LA REUNIÓN ${insumosDe(material, "transcripcion")}`,
         `NOTAS MANUALES:\n\n${notas || "No se cargaron notas manuales."}`,
         "---",
-        PROMPTS["7"],
+        sinPreguntas ? PROMPT_7_SIN_PREGUNTAS : PROMPTS["7"],
       ].join("\n\n");
     }
     case "8":
@@ -276,4 +291,9 @@ export function cuadroResumenDe4(resultado: string | null | undefined): string {
 /** Resumen corto de una decisión, para listas. */
 export function etiquetaDecision(c: Pick<Comentario, "decision">): string {
   return DECISION_LABEL[c.decision];
+}
+
+/** ¿El paso 5 se marcó como «sin preguntas» (se trabaja directo con la transcripción)? */
+export function esSinPreguntas(resultado: string | null | undefined): boolean {
+  return (resultado ?? "").trim().startsWith(SIN_PREGUNTAS.slice(0, 40));
 }

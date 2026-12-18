@@ -12,6 +12,17 @@ export const CASO_ESPECIAL_CULTURA_ESCOLAR = "En esta dimensión los profesional
 
 export const SEPARADOR_CAMBIOS = "=====CAMBIOS=====";
 
+/**
+ * Paso 5 alternativo: cuando la reunión se hizo antes de tener las preguntas
+ * orientadoras (o con otras), el paso 5 se marca así y el paso 7 trabaja
+ * directamente con la transcripción.
+ */
+export const SIN_PREGUNTAS =
+  "Sin preguntas orientadoras generadas: las respuestas del paso 7 se extraen directamente de la transcripción de la reunión.";
+
+export const PROMPT_7_SIN_PREGUNTAS =
+  "Con la transcripción de la reunión y las notas manuales que te adjunto, ordena lo dicho por tópico. No hay preguntas orientadoras previas: la reunión se hizo antes de tenerlas o con otras preguntas. Usa la lista de tópicos aprobada (paso 1A) como estructura.\nEntrega una tabla con las columnas: Tópico (N.º y nombre) | Pregunta | Respuesta propuesta (máximo 40 palabras, solo con lo dicho en la reunión o anotado a mano) | Quién lo dijo (nombre entre paréntesis) | Fragmento de apoyo (cita textual breve de la transcripción, con la hora si aparece) | Estado.\nEn Pregunta escribe la que se planteó en la reunión sobre ese tópico, tal como la formuló quien la hizo; si no hubo una pregunta explícita, escribe «Sin pregunta explícita» y resume en una línea qué se planteó. Si un tópico tuvo varias preguntas, usa una fila por pregunta.\nEn Estado usa solo una de estas etiquetas: «Dicho con claridad», «Dicho parcialmente», «No se discutió», «Hay posturas distintas».\nReglas para este paso:\n- La respuesta es una propuesta por validar, no una decisión. No la presentes como hecho.\n- Si la transcripción y las notas manuales dicen cosas distintas, escribe ambas y marca «Hay posturas distintas».\n- Si un tópico no se discutió, deja Pregunta con «Sin pregunta explícita», la respuesta vacía y Estado «No se discutió»; no inventes.\n- Si no puedes identificar quién habló, escribe «hablante no identificado».\n- No propongas cómo resolver desacuerdos.\nAl final, en una tabla, lista lo dicho en la reunión que no corresponde a ningún tópico (por ejemplo, temas para anexos o tareas pendientes).";
+
 export const PROMPTS = {
   "1A": "Lee todas las posturas de la dimensión. Identifica los tópicos de conversación que se tocaron, sin importar si hay acuerdo o desacuerdo, y aunque algunos correspondan a otra dimensión.\nUn tópico es una etiqueta corta (2 a 6 palabras) que sirve para comparar posturas. Ejemplos: \"definición de inclusión\", \"responsabilidad de la inclusión\", \"marco teórico de referencia\".\nEntrega una tabla con las columnas: N.º | Tópico | Qué abarca (una línea) | Quiénes lo tocaron.\nDebe tener entre 10 y 15 tópicos. No resumas ni evalúes.\nAl final, en una tabla de una columna, indica qué partes del documento no lograste ubicar en ningún tópico.",
   "1B": "Con la lista de tópicos de arriba y la planeación macro y los ejes transversales que te adjunto, entrega una tabla con las columnas: N.º | Tópico | Elemento de la planeación macro o eje transversal con el que se relaciona (cita el nombre tal como aparece) | Relación (directa, parcial o sin relación).\nMarca los tópicos sin relación para que el equipo decida si se mantienen.\nNo agregues tópicos ni elementos que no estén en los documentos.",

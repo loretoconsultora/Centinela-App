@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import { Markdown } from "@/app/components/Markdown";
 import { CargandoPaso } from "@/app/consenso-dialogo/CargandoPaso";
-import { PASOS_POR_ID, disponibilidad, partesDe11, type Subpaso } from "@/lib/consenso/pasos";
+import { AlternativaPreguntas } from "@/app/consenso-dialogo/AlternativaPreguntas";
+import { EditorTopicos } from "@/app/consenso-dialogo/EditorTopicos";
+import { NotasPaso } from "@/app/consenso-dialogo/NotasPaso";
+import { PASOS_POR_ID, disponibilidad, esSinPreguntas, partesDe11, type Subpaso } from "@/lib/consenso/pasos";
+import { leerTablaTopicos } from "@/lib/consenso/topicos";
 import type { CorridaDetalle, PasoGuardado } from "@/lib/consenso/tipos";
 
 const BOTON = "rounded-[10px] px-3.5 py-2 text-sm font-medium transition disabled:opacity-40";
@@ -42,9 +46,6 @@ export function PanelPaso({
   const [error, setError] = useState<string | null>(null);
   const [editando, setEditando] = useState(false);
   const [borrador, setBorrador] = useState("");
-  // null = se muestran las notas guardadas; con texto = lo que se está escribiendo.
-  const [notasEditadas, setNotasEditadas] = useState<string | null>(null);
-  const notas = notasEditadas ?? paso?.notas ?? "";
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
@@ -171,7 +172,14 @@ export function PanelPaso({
         </div>
       </div>
     ) : (
-      subpaso === "11" ? (
+      subpaso === "1A" && leerTablaTopicos(paso!.resultado!) ? (
+        <EditorTopicos
+          tabla={leerTablaTopicos(paso!.resultado!)!}
+          editable={puedeCoordinar && !aprobado && paso!.estado !== "corriendo"}
+          ocupado={ocupado}
+          onGuardar={(md) => patch({ resultado: md })}
+        />
+      ) : subpaso === "11" ? (
         <div className="flex flex-col gap-4">
           <Markdown texto={partesDe11(paso!.resultado).version} />
           {partesDe11(paso!.resultado).cambios && (
@@ -236,6 +244,10 @@ export function PanelPaso({
             terminar.
           </p>
         </div>
+      )}
+
+      {subpaso === "5" && puedeCoordinar && paso?.estado !== "corriendo" && !corriendo && (
+        <AlternativaPreguntas corridaId={corridaId} sinPreguntas={esSinPreguntas(paso?.resultado)} onCambio={onCambio} />
       )}
 
       {puedeCoordinar && (
@@ -354,29 +366,14 @@ export function PanelPaso({
       )}
 
       {mostrarNotas && tieneResultado && (
-        <div className="flex flex-col gap-2 border-t border-border pt-4">
-          <label className="text-sm font-medium text-foreground">
-            {subpaso === "4" ? "Notas manuales (conclusiones de la reunión, por tópico)" : "Notas de la reunión (por pregunta)"}
-          </label>
-          <textarea
-            value={notas}
-            onChange={(e) => setNotasEditadas(e.target.value)}
-            disabled={!puedeCoordinar}
-            placeholder="Ej.: Tópico 3 · sí se queda; Tópico 5 · se mueve a anexos"
-            className="w-full min-h-24 rounded-[10px] border border-border bg-background p-3 text-sm text-foreground"
-          />
-          {puedeCoordinar && (
-            <button
-              onClick={async () => {
-                if (await patch({ notas })) setNotasEditadas(null);
-              }}
-              disabled={ocupado || notas === (paso?.notas ?? "")}
-              className={`${BOTON} border border-border text-foreground self-start`}
-            >
-              Guardar notas
-            </button>
-          )}
-        </div>
+        <NotasPaso
+          titulo={subpaso === "4" ? "Notas manuales (conclusiones de la reunión, por tópico)" : "Notas de la reunión (por pregunta)"}
+          ejemplo="Ej.: Tópico 3 · sí se queda; Tópico 5 · se mueve a anexos"
+          guardadas={paso?.notas ?? ""}
+          puedeEditar={puedeCoordinar}
+          ocupado={ocupado}
+          onGuardar={(t) => patch({ notas: t })}
+        />
       )}
     </section>
   );
