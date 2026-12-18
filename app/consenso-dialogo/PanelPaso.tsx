@@ -308,7 +308,17 @@ export function PanelPaso({
       )}
 
       {subpaso === "5" && puedeCoordinar && paso?.estado !== "corriendo" && !corriendo && (
-        <AlternativaPreguntas corridaId={corridaId} sinPreguntas={esSinPreguntas(paso?.resultado)} onCambio={onCambio} />
+        <AlternativaPreguntas
+          corridaId={corridaId}
+          sinPreguntas={esSinPreguntas(paso?.resultado)}
+          hayPreguntas={tieneResultado}
+          transcripcion={
+            detalle.insumos
+              .filter((i) => i.tipo === "transcripcion")
+              .map((i) => ({ nombre: i.nombre, caracteres: i.caracteres }))[0] ?? null
+          }
+          onCambio={onCambio}
+        />
       )}
 
       {puedeCoordinar && (

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sesionConsenso, UUID_RE } from "@/lib/consenso/acceso";
 import { marcarSiguientesDesactualizados } from "@/lib/consenso/datos";
+import { esSinPreguntas } from "@/lib/consenso/pasos";
 import { SIN_PREGUNTAS } from "@/lib/consenso/prompts";
 import { extraerDeArchivo, extraerDeLink } from "@/lib/extract";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
@@ -25,6 +26,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   let texto = "";
   let link = "";
   let archivo: File | null = null;
+  let agregar = false;
   try {
     if ((request.headers.get("content-type") ?? "").includes("multipart/form-data")) {
       const form = await request.formData();
@@ -32,6 +34,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       texto = String(form.get("texto") ?? "");
       link = String(form.get("link") ?? "").trim();
       archivo = (form.get("archivo") as File | null) ?? null;
+      agregar = String(form.get("accion") ?? "") === "agregar";
     } else {
       const b = await request.json();
       modo = String(b.modo ?? "");
@@ -46,7 +49,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const admin = crearClienteAdmin();
   const { data: previo } = await admin
     .from("consenso_pasos")
-    .select("subpaso, estado, desactualizado")
+    .select("subpaso, estado, desactualizado, resultado")
     .eq("corrida_id", id)
     .in("subpaso", ["1A", "5"]);
   const p1A = (previo ?? []).find((p) => p.subpaso === "1A");
@@ -77,7 +80,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (texto.length < 10) {
       return NextResponse.json({ error: "Pega tus preguntas, sube un archivo o pega un link." }, { status: 400 });
     }
-    resultado = `## Preguntas orientadoras (cargadas por la responsable)\n\n${texto}`;
+    const hayGeneradas = !!p5?.resultado?.trim() && !esSinPreguntas(p5.resultado);
+    resultado =
+      agregar && hayGeneradas
+        ? `${p5!.resultado!.trim()}\n\n## Preguntas detonadoras añadidas por la responsable\n\n${texto}`
+        : `## Preguntas orientadoras (cargadas por la responsable)\n\n${texto}`;
     estado = "por_revisar";
   }
 
