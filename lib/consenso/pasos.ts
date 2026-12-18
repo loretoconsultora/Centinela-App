@@ -92,7 +92,7 @@ const NOMBRE_INSUMO: Record<TipoInsumo, string> = {
   ejes_transversales: "los ejes transversales",
   transcripcion: "la transcripción",
   notas_manuales: "las notas manuales",
-  documento_apoyo: "el documento de apoyo",
+  documento_apoyo: "la información adicional",
   cuadro_previo: "el cuadro o las respuestas previas",
   decision_previa: "las decisiones tomadas",
   info_complementaria: "la información complementaria",
@@ -251,7 +251,7 @@ export function construirMensaje(subpaso: Subpaso, material: MaterialPaso): stri
       const previo = insumosDe(material, "cuadro_previo");
       const extras = [
         previo ? `CUADRO O RESPUESTAS PREVIAS (trabajados en la reunión con otra herramienta) ${previo}` : "",
-        apoyo ? `DOCUMENTO DE APOYO (fuente adicional de respuestas) ${apoyo}` : "",
+        apoyo ? `INFORMACIÓN ADICIONAL (documentos, textos o links cargados como fuente adicional de respuestas) ${apoyo}` : "",
       ].filter(Boolean);
       return [
         sinPreguntas

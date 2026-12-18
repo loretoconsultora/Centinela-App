@@ -6,9 +6,10 @@ import type { CorridaDetalle, TipoInsumo } from "@/lib/consenso/tipos";
 
 const campo = "w-full rounded-[10px] border border-border bg-background px-3 py-2 text-sm text-foreground";
 
-type TipoContexto = Extract<TipoInsumo, "decision_previa" | "info_complementaria">;
+type TipoBloque = Extract<TipoInsumo, "decision_previa" | "info_complementaria">;
+type TipoContexto = TipoBloque | "documento_apoyo";
 
-export const BLOQUES_CONTEXTO: { tipo: TipoContexto; titulo: string; ayuda: string }[] = [
+export const BLOQUES_CONTEXTO: { tipo: TipoBloque; titulo: string; ayuda: string }[] = [
   {
     tipo: "decision_previa",
     titulo: "Decisiones tomadas",
@@ -46,9 +47,11 @@ export function formDeEntrada(tipo: TipoContexto, b: BorradorEntrada): FormData 
 const vacia = (): BorradorEntrada => ({ nombre: "", link: "", archivo: null, texto: "", usar: true });
 
 // Formulario para agregar una entrada: texto escrito, link de Google Doc o archivo, con su casilla.
-function FormEntrada({
+export function FormEntrada({
   onAgregar,
+  conCasilla = true,
 }: {
+  conCasilla?: boolean;
   /** Devuelve un mensaje de error, o null si se agregó bien. */
   onAgregar: (b: BorradorEntrada) => Promise<string | null>;
 }) {
@@ -97,10 +100,12 @@ function FormEntrada({
         onChange={(e) => setB({ ...b, link: e.target.value, archivo: null, texto: "" })}
         placeholder="https://docs.google.com/document/…"
       />
-      <label className="flex items-center gap-2 text-sm text-foreground">
-        <input type="checkbox" checked={b.usar} onChange={(e) => setB({ ...b, usar: e.target.checked })} />
-        Usar en la redacción del papel de trabajo final
-      </label>
+      {conCasilla && (
+        <label className="flex items-center gap-2 text-sm text-foreground">
+          <input type="checkbox" checked={b.usar} onChange={(e) => setB({ ...b, usar: e.target.checked })} />
+          Usar en la redacción del papel de trabajo final
+        </label>
+      )}
       {error && <p className="text-xs text-rojo">{error}</p>}
       <div className="flex gap-2">
         <button
@@ -141,8 +146,8 @@ export function ContextoPendiente({
   entradas,
   onCambio,
 }: {
-  entradas: Record<TipoContexto, BorradorEntrada[]>;
-  onCambio: (e: Record<TipoContexto, BorradorEntrada[]>) => void;
+  entradas: Record<TipoBloque, BorradorEntrada[]>;
+  onCambio: (e: Record<TipoBloque, BorradorEntrada[]>) => void;
 }) {
   return (
     <div className="flex flex-col gap-5">
@@ -275,5 +280,80 @@ export function ContextoPanel({ detalle, onCambio }: { detalle: CorridaDetalle; 
       })}
       {error && <p className="text-sm text-rojo">{error}</p>}
     </section>
+  );
+}
+
+// Paso 6 · Información adicional: varios documentos, textos o links que también responden
+// tópicos o preguntas (útil en dimensiones que se corrieron sin la herramienta).
+export function InformacionAdicionalPanel({ detalle, onCambio }: { detalle: CorridaDetalle; onCambio: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const id = detalle.corrida.id;
+  const puede = detalle.puedeCoordinar;
+  const lista = detalle.insumos.filter((i) => i.tipo === "documento_apoyo");
+
+  async function llamar(url: string, init: RequestInit) {
+    setError(null);
+    try {
+      const res = await fetch(url, init);
+      const d = await res.json().catch(() => null);
+      if (!res.ok) {
+        const m = d?.error || `No se pudo guardar (código ${res.status}).`;
+        setError(m);
+        return m as string;
+      }
+      onCambio();
+      return null;
+    } catch {
+      setError("Error de conexión.");
+      return "Error de conexión.";
+    }
+  }
+
+  return (
+    <div className="rounded-[10px] border border-border p-4 flex flex-col gap-2">
+      <div>
+        <p className="text-sm font-medium text-foreground">Información adicional</p>
+        <p className="text-xs text-foreground-muted">
+          Opcional: documentos, textos o links que también responden tópicos o preguntas (por ejemplo, el documento de
+          bienestar para el tópico 14). Puedes agregar varios, y el paso 7 los usa junto con la transcripción.
+        </p>
+      </div>
+      {lista.length === 0 && <p className="text-xs text-foreground-muted">Sin entradas.</p>}
+      <ul className="flex flex-col gap-2">
+        {lista.map((i) => (
+          <li key={i.id} className="flex items-start justify-between gap-3 rounded-[10px] bg-surface p-3 text-sm">
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <span className="font-medium text-foreground truncate">{i.nombre}</span>
+              <span className="text-xs text-foreground-muted">{i.caracteres.toLocaleString("es-MX")} caracteres</span>
+              {i.advertencia && <span className="text-xs text-[#8a6d00]">{i.advertencia}</span>}
+            </div>
+            {puede && (
+              <button
+                type="button"
+                title="Quitar"
+                aria-label={`Quitar ${i.nombre}`}
+                onClick={() => {
+                  if (confirm(`¿Quitar «${i.nombre}»?`)) {
+                    void llamar(`/api/consenso/corridas/${id}/insumos?insumo=${i.id}`, { method: "DELETE" });
+                  }
+                }}
+                className={BOTON_ICONO}
+              >
+                <IconoBasura />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {puede && (
+        <FormEntrada
+          conCasilla={false}
+          onAgregar={(b) =>
+            llamar(`/api/consenso/corridas/${id}/insumos`, { method: "POST", body: formDeEntrada("documento_apoyo", b) })
+          }
+        />
+      )}
+      {error && <p className="text-xs text-rojo">{error}</p>}
+    </div>
   );
 }

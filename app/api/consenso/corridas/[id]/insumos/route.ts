@@ -10,6 +10,8 @@ export const maxDuration = 300;
 const TIPOS_ACEPTADOS: TipoInsumo[] = ["debate", "planeacion_macro", "ejes_transversales", "transcripcion", "notas_manuales", "documento_apoyo", "cuadro_previo", "decision_previa", "info_complementaria"];
 // Estos dos admiten varias entradas y cada una trae su casilla «usar en la redacción».
 const TIPOS_CONTEXTO: TipoInsumo[] = ["decision_previa", "info_complementaria"];
+// La información adicional del paso 6 también admite varias entradas (sin casilla).
+const TIPOS_MULTIPLES: TipoInsumo[] = [...TIPOS_CONTEXTO, "documento_apoyo"];
 
 // Carga un insumo: archivo, link de Drive (recomendado) o texto pegado.
 export async function POST(
@@ -70,7 +72,7 @@ export async function POST(
 
     // Un solo insumo por tipo: el nuevo reemplaza al anterior (salvo el contexto: varias entradas).
     const esContexto = TIPOS_CONTEXTO.includes(tipo as TipoInsumo);
-    if (!esContexto) await admin.from("consenso_insumos").delete().eq("corrida_id", id).eq("tipo", tipo);
+    if (!TIPOS_MULTIPLES.includes(tipo as TipoInsumo)) await admin.from("consenso_insumos").delete().eq("corrida_id", id).eq("tipo", tipo);
     const { error } = await admin.from("consenso_insumos").insert({
       corrida_id: id,
       tipo,
@@ -119,6 +121,9 @@ export async function DELETE(
     .select("tipo");
   if (borrado?.some((b) => TIPOS_CONTEXTO.includes(b.tipo as TipoInsumo))) {
     await marcarSiguientesDesactualizados(admin, id, "8");
+  }
+  if (borrado?.some((b) => b.tipo === "documento_apoyo" || b.tipo === "cuadro_previo")) {
+    await marcarSiguientesDesactualizados(admin, id, "5");
   }
   return NextResponse.json({ ok: true });
 }

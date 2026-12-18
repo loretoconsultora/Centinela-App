@@ -34,13 +34,6 @@ export const CAMPOS_REUNION: CampoInsumo[] = [
     permiteTexto: true,
   },
   {
-    tipo: "documento_apoyo",
-    obligatorio: false,
-    ayuda:
-      "Opcional: otro documento que también responde preguntas o tópicos (por ejemplo, el documento de bienestar para el tópico 14). Link, archivo o texto pegado.",
-    permiteTexto: true,
-  },
-  {
     tipo: "cuadro_previo",
     obligatorio: false,
     ayuda:

@@ -17,7 +17,7 @@ export const TIPO_INSUMO_LABEL: Record<TipoInsumo, string> = {
   ejes_transversales: "Ejes transversales",
   transcripcion: "Transcripción de la reunión",
   notas_manuales: "Notas manuales",
-  documento_apoyo: "Documento de apoyo",
+  documento_apoyo: "Información adicional",
   cuadro_previo: "Cuadro o respuestas previas",
   decision_previa: "Decisiones tomadas",
   info_complementaria: "Información complementaria",

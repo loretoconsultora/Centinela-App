@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PlataformaShell } from "@/app/components/PlataformaShell";
 import { CorridaCompleta } from "@/app/consenso-dialogo/CorridaCompleta";
-import { ContextoPanel } from "@/app/consenso-dialogo/ContextoPanel";
+import { ContextoPanel, InformacionAdicionalPanel } from "@/app/consenso-dialogo/ContextoPanel";
 import { CAMPOS_REUNION, InsumosPanel } from "@/app/consenso-dialogo/InsumosPanel";
 import { PanelComentarios } from "@/app/consenso-dialogo/PanelComentarios";
 import { PanelRevision } from "@/app/consenso-dialogo/PanelRevision";
@@ -139,6 +139,7 @@ function Contenido({ id }: { id: string }) {
               )}
             </div>
             <InsumosPanel detalle={detalle} onCambio={cargar} campos={CAMPOS_REUNION} />
+            <InformacionAdicionalPanel detalle={detalle} onCambio={cargar} />
           </section>
         )}
         {actual?.numero === 5 && cuadroResumenDe4(detalle.pasos.find((p) => p.subpaso === "4")?.resultado) && (
