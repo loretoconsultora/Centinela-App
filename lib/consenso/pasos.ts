@@ -14,6 +14,7 @@ import {
   SEPARADOR_CAMBIOS,
   SIN_PREGUNTAS,
 } from "./prompts";
+import { filasParaRedaccion, excluidasDeRedaccion, filtrarPorTopicos, topicosARedactar } from "./exclusiones";
 import { filasValidadas, leerRevision, restoDelPaso7, revisionAMarkdown } from "./revision";
 import { DECISION_LABEL, type Comentario, type ContextoCorrida, type Dimension, type EstadoPaso, type TipoInsumo } from "./tipos";
 
@@ -289,11 +290,17 @@ export function construirMensaje(subpaso: Subpaso, material: MaterialPaso): stri
     }
     case "9A": {
       const rev = leerRevision(r["8"]);
-      const validadas = rev ? revisionAMarkdown({ ...rev, filas: filasValidadas(rev) }, "todas") : "";
+      const validadas = rev ? revisionAMarkdown({ ...rev, filas: filasParaRedaccion(rev) }, "todas") : "";
+      // Solo los tópicos con decisión validada que no se fue a anexo entran a la redacción.
+      const topicos = rev ? topicosARedactar(rev) : new Set<number>();
+      const fuera = rev ? excluidasDeRedaccion(rev) : [];
       return [
-        `TABLA DE REVISIÓN (paso 8, solo las filas con check ✔ o ✎):\n\n${validadas}`,
-        `TABLAS ORGANIZADAS (pasos 2 y 3: idea, autor, sustento, cita y nivel):\n\n${r["3"] ?? r["2"] ?? ""}`,
-        `COINCIDENCIAS Y CONTRASTES (paso 4):\n\n${r["4"] ?? ""}`,
+        `TABLA DE REVISIÓN (paso 8, solo las filas con check ✔ o ✎ que no van a anexo):\n\n${validadas}`,
+        `TABLAS ORGANIZADAS (pasos 2 y 3: idea, autor, sustento, cita y nivel; solo los tópicos que se redactan):\n\n${filtrarPorTopicos(r["3"] ?? r["2"] ?? "", topicos)}`,
+        `COINCIDENCIAS Y CONTRASTES (paso 4; solo los tópicos que se redactan):\n\n${filtrarPorTopicos(r["4"] ?? "", topicos)}`,
+        ...(fuera.length
+          ? [`EXCLUIDO DE LA REDACCIÓN (no lo incluyas ni lo menciones en el texto; queda para el anexo de pendientes):\n\n${fuera.join("\n")}`]
+          : []),
         ...contextoParaRedaccion(material),
         "---",
         PROMPTS["9A"],
