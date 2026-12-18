@@ -5,7 +5,9 @@ export type TipoInsumo =
   | "planeacion_macro"
   | "ejes_transversales"
   | "transcripcion"
-  | "notas_manuales";
+  | "notas_manuales"
+  | "documento_apoyo"
+  | "cuadro_previo";
 
 export const TIPO_INSUMO_LABEL: Record<TipoInsumo, string> = {
   debate: "Documento de debate",
@@ -13,6 +15,8 @@ export const TIPO_INSUMO_LABEL: Record<TipoInsumo, string> = {
   ejes_transversales: "Ejes transversales",
   transcripcion: "Transcripción de la reunión",
   notas_manuales: "Notas manuales",
+  documento_apoyo: "Documento de apoyo",
+  cuadro_previo: "Cuadro o respuestas previas",
 };
 
 export type EstadoPaso = "pendiente" | "corriendo" | "por_revisar" | "aprobado";

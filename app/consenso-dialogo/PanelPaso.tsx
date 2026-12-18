@@ -253,7 +253,16 @@ export function PanelPaso({
       {puedeCoordinar && (
         <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => correr()}
+            onClick={() => {
+              if (
+                tieneResultado &&
+                !confirm(
+                  "Volver a correr reemplaza el resultado de este paso y marca como desactualizados los pasos siguientes (no se borran; los vuelves a correr cuando quieras). ¿Continuar?"
+                )
+              )
+                return;
+              void correr();
+            }}
             disabled={corriendo || !disp.puede || ocupado}
             className={`${BOTON} bg-foreground text-white`}
           >

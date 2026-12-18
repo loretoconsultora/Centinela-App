@@ -33,6 +33,20 @@ export const CAMPOS_REUNION: CampoInsumo[] = [
     ayuda: "Opcional: notas tomadas a mano en la reunión (link, archivo o texto pegado).",
     permiteTexto: true,
   },
+  {
+    tipo: "documento_apoyo",
+    obligatorio: false,
+    ayuda:
+      "Opcional: otro documento que también responde preguntas o tópicos (por ejemplo, el documento de bienestar para el tópico 14). Link, archivo o texto pegado.",
+    permiteTexto: true,
+  },
+  {
+    tipo: "cuadro_previo",
+    obligatorio: false,
+    ayuda:
+      "Opcional: el cuadro o las preguntas con respuestas que ya se trabajaron en la reunión con otra herramienta (por ejemplo, el paso 5 resuelto, con los comentarios del encuentro). Link, archivo o texto pegado.",
+    permiteTexto: true,
+  },
 ];
 
 function Campo({

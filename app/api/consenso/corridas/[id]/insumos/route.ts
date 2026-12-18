@@ -7,7 +7,7 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 
 export const maxDuration = 300;
 
-const TIPOS_ACEPTADOS: TipoInsumo[] = ["debate", "planeacion_macro", "ejes_transversales", "transcripcion", "notas_manuales"];
+const TIPOS_ACEPTADOS: TipoInsumo[] = ["debate", "planeacion_macro", "ejes_transversales", "transcripcion", "notas_manuales", "documento_apoyo", "cuadro_previo"];
 
 // Carga un insumo: archivo, link de Drive (recomendado) o texto pegado.
 export async function POST(
@@ -82,7 +82,7 @@ export async function POST(
     // Si cambió el debate, todo lo calculado a partir de él queda desactualizado.
     if (tipo === "debate") await marcarSiguientesDesactualizados(admin, id, "1A");
     // Si cambió lo dicho en la reunión, el prellenado y lo que sigue quedan desactualizados.
-    if (tipo === "transcripcion" || tipo === "notas_manuales") await marcarSiguientesDesactualizados(admin, id, "5");
+    if (tipo === "transcripcion" || tipo === "notas_manuales" || tipo === "documento_apoyo" || tipo === "cuadro_previo") await marcarSiguientesDesactualizados(admin, id, "5");
     return NextResponse.json({ ok: true });
   } catch (e) {
     const mensaje = (e instanceof Error && e.message) || "No se pudo leer el documento.";

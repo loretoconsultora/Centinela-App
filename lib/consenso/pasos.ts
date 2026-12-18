@@ -10,6 +10,7 @@ import {
   PROMPT_7_SIN_PREGUNTAS,
   PROMPTS,
   REGLAS_FIJAS,
+  REGLAS_FUENTES_ADICIONALES,
   SEPARADOR_CAMBIOS,
   SIN_PREGUNTAS,
 } from "./prompts";
@@ -91,6 +92,8 @@ const NOMBRE_INSUMO: Record<TipoInsumo, string> = {
   ejes_transversales: "los ejes transversales",
   transcripcion: "la transcripción",
   notas_manuales: "las notas manuales",
+  documento_apoyo: "el documento de apoyo",
+  cuadro_previo: "el cuadro o las respuestas previas",
 };
 
 /** ¿Se puede correr este paso ahora? Si no, dice por qué. */
@@ -207,14 +210,22 @@ export function construirMensaje(subpaso: Subpaso, material: MaterialPaso): stri
       const notasDoc = insumosDe(material, "notas_manuales");
       const notas = [...notasApp, notasDoc].filter(Boolean).join("\n\n");
       const sinPreguntas = (r["5"] ?? "").trim().startsWith(SIN_PREGUNTAS.slice(0, 40));
+      const apoyo = insumosDe(material, "documento_apoyo");
+      const previo = insumosDe(material, "cuadro_previo");
+      const extras = [
+        previo ? `CUADRO O RESPUESTAS PREVIAS (trabajados en la reunión con otra herramienta) ${previo}` : "",
+        apoyo ? `DOCUMENTO DE APOYO (fuente adicional de respuestas) ${apoyo}` : "",
+      ].filter(Boolean);
       return [
         sinPreguntas
           ? `TÓPICOS (paso 1A, aprobados):\n\n${r["1A"] ?? ""}\n\nNo hay preguntas orientadoras: la reunión se hizo antes de tenerlas o con otras preguntas.`
           : `PREGUNTAS ORIENTADORAS (paso 5, aprobadas):\n\n${r["5"] ?? ""}`,
         `TRANSCRIPCIÓN DE LA REUNIÓN ${insumosDe(material, "transcripcion")}`,
         `NOTAS MANUALES:\n\n${notas || "No se cargaron notas manuales."}`,
+        ...extras,
         "---",
         sinPreguntas ? PROMPT_7_SIN_PREGUNTAS : PROMPTS["7"],
+        ...(extras.length ? [REGLAS_FUENTES_ADICIONALES] : []),
       ].join("\n\n");
     }
     case "8":
