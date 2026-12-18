@@ -5,9 +5,11 @@ import { Markdown } from "@/app/components/Markdown";
 import { CargandoPaso } from "@/app/consenso-dialogo/CargandoPaso";
 import { AlternativaPreguntas } from "@/app/consenso-dialogo/AlternativaPreguntas";
 import { EditorTopicos } from "@/app/consenso-dialogo/EditorTopicos";
+import { CuadroPropio } from "@/app/consenso-dialogo/CuadroPropio";
 import { TopicosPropios } from "@/app/consenso-dialogo/TopicosPropios";
 import { NotasPaso } from "@/app/consenso-dialogo/NotasPaso";
 import { PASOS_POR_ID, disponibilidad, esSinPreguntas, partesDe11, type Subpaso } from "@/lib/consenso/pasos";
+import { partesDelPaso4 } from "@/lib/consenso/cuadro";
 import { leerRevision, tablaDeDecisiones } from "@/lib/consenso/revision";
 import { leerTablaTopicos } from "@/lib/consenso/topicos";
 import type { CorridaDetalle, PasoGuardado } from "@/lib/consenso/tipos";
@@ -199,6 +201,21 @@ export function PanelPaso({
             </details>
           )}
         </div>
+      ) : subpaso === "4" && partesDelPaso4(paso!.resultado).cuadro ? (
+        // El cuadro resumen va arriba; el detalle por tópico, debajo.
+        <div className="flex flex-col gap-5">
+          <div className="overflow-x-auto">
+            <Markdown texto={partesDelPaso4(paso!.resultado).cuadro} />
+          </div>
+          {partesDelPaso4(paso!.resultado).detalle && (
+            <div className="flex flex-col gap-2 border-t border-border pt-4">
+              <p className="text-sm font-medium text-foreground">Detalle por tópico</p>
+              <div className="overflow-x-auto">
+                <Markdown texto={partesDelPaso4(paso!.resultado).detalle} />
+              </div>
+            </div>
+          )}
+        </div>
       ) : subpaso === "9A" ? (
         <div className="flex flex-col gap-3">
           <div className="inline-flex self-start rounded-[10px] border border-border p-0.5 text-sm" role="tablist" aria-label="Vista del papel de trabajo">
@@ -280,6 +297,10 @@ export function PanelPaso({
             terminar.
           </p>
         </div>
+      )}
+
+      {subpaso === "4" && puedeCoordinar && paso?.estado !== "corriendo" && !corriendo && (
+        <CuadroPropio corridaId={corridaId} hayResultado={tieneResultado} onCambio={onCambio} />
       )}
 
       {subpaso === "1A" && puedeCoordinar && paso?.estado !== "corriendo" && !corriendo && (
