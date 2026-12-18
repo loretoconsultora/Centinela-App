@@ -9,6 +9,7 @@ import {
   leerRevision,
   pendientesDeRevision,
   revisionAMarkdown,
+  validarTodo,
   type FilaRevision,
   type MarcaRevision,
   type Revision,
@@ -113,6 +114,27 @@ export function PanelRevision({ detalle, onCambio }: { detalle: CorridaDetalle; 
     cambiar(i, { marca, decision: marca === "ok" && !f.decision.trim() ? f.propuesta : f.decision });
   }
 
+  const sinMarcar = revision ? revision.filas.filter((f) => !f.marca).length : 0;
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  function validarTodas() {
+    if (!revision) return;
+    const { validadas, sinDecision } = validarTodo(revision);
+    const detalle = [
+      `Se validarán tal cual ${validadas} fila${validadas === 1 ? "" : "s"} (decisión final = la propuesta, todo va en el documento, sin anexo).`,
+      sinDecision ? `${sinDecision} fila${sinDecision === 1 ? "" : "s"} sin propuesta (no se discutió) se marcarán ✘ Sin decisión.` : "",
+      "Las filas que ya tienen check no se tocan. Después puedes cambiar cualquier fila.",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    if (!confirm(detalle)) return;
+    const r = validarTodo(revision);
+    setEdicion(r.revision);
+    setAviso(
+      `Listo: ${r.validadas} validada${r.validadas === 1 ? "" : "s"} y ${r.sinDecision} sin decisión. Pulsa «Guardar avance» o «Aprobar revisión y continuar».`
+    );
+  }
+
   const pendientes = revision ? pendientesDeRevision(revision) : [];
   const hechas = revision ? revision.filas.length - revision.filas.filter((f) => !f.marca).length : 0;
 
@@ -146,6 +168,7 @@ export function PanelRevision({ detalle, onCambio }: { detalle: CorridaDetalle; 
         </p>
       )}
       {error && <p className="text-sm text-rojo">{error}</p>}
+      {aviso && !error && <p className="text-sm text-verde">{aviso}</p>}
 
       {puedeCoordinar && (
         <div className="flex flex-wrap items-center gap-2">
@@ -154,6 +177,11 @@ export function PanelRevision({ detalle, onCambio }: { detalle: CorridaDetalle; 
           </button>
           {revision && !aprobada && (
             <>
+              {sinMarcar > 0 && (
+                <button onClick={validarTodas} disabled={ocupado} className={`${BOTON} border border-verde text-verde`}>
+                  Validar todo ({sinMarcar} sin marcar)
+                </button>
+              )}
               <button onClick={guardar} disabled={ocupado || !edicion} className={`${BOTON} border border-border text-foreground`}>
                 Guardar avance
               </button>

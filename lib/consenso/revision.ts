@@ -165,6 +165,27 @@ export function pendientesDeRevision(r: Revision): string[] {
   return faltas;
 }
 
+/**
+ * «Validar todo»: a las filas todavía sin check les pone ✔ (validada tal cual) con la propuesta
+ * como decisión final y sin ir a anexo, es decir, todo va en el documento. Las filas sin
+ * propuesta (no se discutió) no se pueden validar: quedan con ✘ (sin decisión). Las filas que ya
+ * tienen check no se tocan.
+ */
+export function validarTodo(r: Revision): { revision: Revision; validadas: number; sinDecision: number } {
+  let validadas = 0;
+  let sinDecision = 0;
+  const filas = r.filas.map((f) => {
+    if (f.marca) return f;
+    if (f.propuesta.trim()) {
+      validadas++;
+      return { ...f, marca: "ok" as const, decision: f.decision.trim() ? f.decision : f.propuesta, anexo: false };
+    }
+    sinDecision++;
+    return { ...f, marca: "no" as const };
+  });
+  return { revision: { ...r, filas }, validadas, sinDecision };
+}
+
 export const filasValidadas = (r: Revision) => r.filas.filter((f) => f.marca === "ok" || f.marca === "editado");
 
 const celda = (t: string) => t.replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " ").trim();
