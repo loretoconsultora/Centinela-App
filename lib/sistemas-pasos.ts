@@ -13,6 +13,7 @@ Reglas fijas:
 - Toda afirmación lleva su fuente (documento y página o sección). Si no hay sustento, escribe «sin sustento citado».
 - Si falta información para un caso o una variable, escríbelo como pendiente y sigue con lo demás; no frenes la corrida.
 - Aplica las mismas reglas a todos los casos, incluido VTG.
+- Un documento que no es un currículo (por ejemplo, las propuestas de contenidos de Venezuela de septiembre 2025, Identidad y Prácticas del Lenguaje) no es un caso: no lo codifiques ni lo cuentes en la comparación entre casos. Úsalo solo como referencia y márcalo así.
 - Las decisiones marcadas como «decisión de Any» van señaladas con «*».`;
 
 export const PASOS_SISTEMA: Record<string, PasoSistema[]> = {
