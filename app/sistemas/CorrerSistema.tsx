@@ -12,18 +12,32 @@ interface Insumo {
   acordado?: string;
   fecha?: string;
   responsable?: string;
+  porque?: string;
 }
 interface Resultado {
   texto: string;
   aprobado: boolean;
+  fecha?: string;
+}
+interface Registro {
+  paso: string;
+  titulo: string;
+  fecha: string;
+  texto: string;
+  aprobado?: boolean;
 }
 interface Estado {
   insumos: Insumo[];
   resultados: Record<string, Resultado>;
   notas: string;
+  /** Cada vez que se corrió un paso, con su resultado, en orden. */
+  historial?: Registro[];
 }
 
-const VACIO: Estado = { insumos: [], resultados: {}, notas: "" };
+const VACIO: Estado = { insumos: [], resultados: {}, notas: "", historial: [] };
+
+const ahora = () =>
+  new Date().toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
 
 // Corre S1 o S2 de punta a punta: documentos, pasos con IA en orden, aprobación
 // humana de cada paso y descarga del resultado. El avance se guarda en este navegador.
@@ -45,6 +59,10 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
   const [link, setLink] = useState("");
   const [pegado, setPegado] = useState("");
   const [subiendo, setSubiendo] = useState(false);
+  const [modal, setModal] = useState(false);
+  const [tituloNuevo, setTituloNuevo] = useState("");
+  const [porqueNuevo, setPorqueNuevo] = useState("");
+  const [archivoNuevo, setArchivoNuevo] = useState<File | null>(null);
   const [fecha, setFecha] = useState("");
   const [responsable, setResponsable] = useState("");
   const [fallidos, setFallidos] = useState<Record<string, string>>({});
@@ -93,22 +111,36 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const agregar = async (form: FormData) => {
+  const agregar = async (form: FormData): Promise<boolean> => {
     setSubiendo(true);
     setError(null);
     try {
       const res = await fetch("/api/sistemas/extraer", { method: "POST", body: form });
       const d = await res.json().catch(() => ({ error: `El servidor no respondió (código ${res.status}).` }));
       if (!res.ok) throw new Error(d.error || "No se pudo leer el documento.");
-      const extra = base ? { fecha: fecha || undefined, responsable: responsable.trim() || undefined } : {};
-      setEstado((e) => ({ ...e, insumos: [...e.insumos, { nombre: d.nombre, texto: d.texto, ...extra }] }));
+      const extra = base
+        ? {
+            fecha: fecha || undefined,
+            responsable: responsable.trim() || undefined,
+            porque: porqueNuevo.trim() || undefined,
+          }
+        : {};
+      const nombre = base && tituloNuevo.trim() ? tituloNuevo.trim() : d.nombre;
+      setEstado((e) => ({ ...e, insumos: [...e.insumos, { nombre, texto: d.texto, ...extra }] }));
       if (base) {
         setFecha("");
         setResponsable("");
+        setTituloNuevo("");
+        setPorqueNuevo("");
+        setArchivoNuevo(null);
+        setLink("");
+        setModal(false);
       }
       if (d.advertencia) setError(d.advertencia);
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo leer el documento.");
+      return false;
     } finally {
       setSubiendo(false);
     }
@@ -131,7 +163,12 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
           sistema: sistemaId,
           paso: id,
           insumos: estado.insumos.map((d) => ({
-            nombre: [d.nombre, d.fecha && `fecha ${d.fecha}`, d.responsable && `responsable ${d.responsable}`]
+            nombre: [
+              d.nombre,
+              d.fecha && `nuevo insumo del ${d.fecha}`,
+              d.responsable && `responsable ${d.responsable}`,
+              d.porque && `se incluye porque: ${d.porque}`,
+            ]
               .filter(Boolean)
               .join(" · "),
             texto: d.texto,
@@ -154,6 +191,14 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
         const texto = acumulado;
         setEstado((e) => ({ ...e, resultados: { ...e.resultados, [id]: { texto, aprobado: false } } }));
       }
+      const fechaCorrida = ahora();
+      const final = acumulado;
+      const titulo = pasos.find((p) => p.id === id)?.titulo ?? id;
+      setEstado((e) => ({
+        ...e,
+        resultados: { ...e.resultados, [id]: { texto: final, aprobado: false, fecha: fechaCorrida } },
+        historial: [...(e.historial ?? []), { paso: id, titulo, fecha: fechaCorrida, texto: final }],
+      }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo correr el paso.");
     } finally {
@@ -162,7 +207,16 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
   };
 
   const aprobar = (id: string) =>
-    setEstado((e) => ({ ...e, resultados: { ...e.resultados, [id]: { ...e.resultados[id], aprobado: true } } }));
+    setEstado((e) => {
+      const historial = [...(e.historial ?? [])];
+      for (let k = historial.length - 1; k >= 0; k--) {
+        if (historial[k].paso === id) {
+          historial[k] = { ...historial[k], aprobado: true };
+          break;
+        }
+      }
+      return { ...e, historial, resultados: { ...e.resultados, [id]: { ...e.resultados[id], aprobado: true } } };
+    });
 
   const descargar = () => {
     const md = pasos
@@ -183,6 +237,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
       setEstado((e) => ({
         insumos: e.insumos,
         notas: "",
+        historial: e.historial,
         resultados: Object.fromEntries(
           Object.entries(e.resultados).filter(([id, r]) => base.pasosFijos[id] && r.aprobado),
         ),
@@ -261,6 +316,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
                   {d.fecha && `· ${d.fecha} `}
                   {d.responsable && `· ${d.responsable} `}· {d.texto.length.toLocaleString("es-MX")} caracteres
                 </span>
+                {d.porque && <span className="block text-xs text-foreground-muted">{d.porque}</span>}
               </span>
               <button
                 type="button"
@@ -272,23 +328,12 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
             </li>
           ))}
         </ul>
-        {base && (
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="date"
-              value={fecha}
-              onChange={(e) => setFecha(e.target.value)}
-              className="rounded-[10px] border border-border px-3 py-2 text-sm"
-              aria-label="Fecha del nuevo insumo"
-            />
-            <input
-              value={responsable}
-              onChange={(e) => setResponsable(e.target.value)}
-              placeholder="Responsable"
-              className="min-w-[180px] flex-1 rounded-[10px] border border-border px-3 py-2 text-sm"
-            />
-          </div>
-        )}
+        {base ? (
+          <button type="button" className={primario + " self-start"} onClick={() => setModal(true)}>
+            Nuevo insumo
+          </button>
+        ) : (
+          <>
         <div className="flex flex-wrap items-center gap-2">
           <label className={boton + " cursor-pointer" + (base && (!fecha || !responsable.trim()) ? " opacity-40 pointer-events-none" : "")}>
             {subiendo ? "Leyendo…" : base ? "Subir nuevo insumo" : "Subir archivo (PDF, Word, Excel)"}
@@ -326,6 +371,8 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
             Agregar link
           </button>
         </div>
+          </>
+        )}
         {!base && (
         <>
         <textarea
@@ -347,7 +394,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
         </button>
         </>
         )}
-        {base && <p className="text-xs text-foreground-muted">Para agregar un insumo nuevo, primero pon la fecha y la responsable.</p>}
+
         <textarea
           value={estado.notas}
           onChange={(e) => setEstado((s) => ({ ...s, notas: e.target.value }))}
@@ -368,6 +415,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
                 <p className="text-sm font-medium text-foreground">
                   {r?.aprobado ? "✔" : r?.texto ? "✋" : "○"} {p.id} · {p.titulo}
                   {fijo && <span className="ml-2 text-xs font-normal text-foreground-muted">Corrida de {fijo} · se corre una sola vez</span>}
+                  {r?.fecha && <span className="ml-2 text-xs font-normal text-foreground-muted">Corrido el {r.fecha}</span>}
                 </p>
                 <div className="flex gap-2">
                   {!(fijo && r?.aprobado) && (
@@ -401,6 +449,23 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
         })}
       </div>
 
+      {(estado.historial ?? []).length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <p className="text-sm font-medium text-foreground">3. Historial de la corrida</p>
+          <p className="text-xs text-foreground-muted">Cada paso que se corrió, en orden, con el resultado que dio.</p>
+          {(estado.historial ?? []).map((h, k) => (
+            <details key={k} className="rounded-[10px] border border-border p-3">
+              <summary className="cursor-pointer text-sm text-foreground">
+                {h.paso} · {h.titulo} <span className="text-xs text-foreground-muted">· {h.fecha}{h.aprobado ? " · aprobado" : ""}</span>
+              </summary>
+              <div className="mt-2 overflow-x-auto">
+                <Markdown texto={h.texto} />
+              </div>
+            </details>
+          ))}
+        </div>
+      )}
+
       {error && <p className="text-sm text-rojo">{error}</p>}
 
       <div className="flex flex-wrap gap-2 border-t border-border pt-3">
@@ -411,6 +476,70 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
           Nueva corrida
         </button>
       </div>
+      {modal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => !subiendo && setModal(false)}>
+          <div className="card card-lg w-full max-w-lg bg-background p-5 flex flex-col gap-3" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-semibold text-foreground">Nuevo insumo de diagnóstico</h3>
+            <input
+              value={tituloNuevo}
+              onChange={(e) => setTituloNuevo(e.target.value)}
+              placeholder="Título del documento"
+              className="rounded-[10px] border border-border px-3 py-2 text-sm"
+            />
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="date"
+                value={fecha}
+                onChange={(e) => setFecha(e.target.value)}
+                className="rounded-[10px] border border-border px-3 py-2 text-sm"
+                aria-label="Fecha"
+              />
+              <input
+                value={responsable}
+                onChange={(e) => setResponsable(e.target.value)}
+                placeholder="Responsable"
+                className="min-w-[160px] flex-1 rounded-[10px] border border-border px-3 py-2 text-sm"
+              />
+            </div>
+            <textarea
+              value={porqueNuevo}
+              onChange={(e) => setPorqueNuevo(e.target.value)}
+              placeholder="Por qué se incluye"
+              className="min-h-[60px] rounded-[10px] border border-border p-3 text-sm"
+            />
+            <label className={boton + " cursor-pointer self-start"}>
+              {archivoNuevo ? archivoNuevo.name : "Elegir archivo (PDF, Word, Excel)"}
+              <input type="file" className="hidden" onChange={(ev) => setArchivoNuevo(ev.target.files?.[0] ?? null)} />
+            </label>
+            <input
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="O link de Drive o Google Doc compartido"
+              className="rounded-[10px] border border-border px-3 py-2 text-sm"
+            />
+            <p className="text-xs text-foreground-muted">Fecha y responsable son obligatorios. Sube un archivo o pega un link.</p>
+            <div className="flex justify-end gap-2">
+              <button type="button" className={boton} disabled={subiendo} onClick={() => setModal(false)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className={primario}
+                disabled={subiendo || !fecha || !responsable.trim() || (!archivoNuevo && !link.trim())}
+                onClick={() => {
+                  const form = new FormData();
+                  if (archivoNuevo) form.append("archivo", archivoNuevo);
+                  else form.append("link", link.trim());
+                  void agregar(form);
+                }}
+              >
+                {subiendo ? "Leyendo…" : "Agregar insumo"}
+              </button>
+            </div>
+            {error && <p className="text-sm text-rojo">{error}</p>}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
