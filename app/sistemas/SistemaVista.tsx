@@ -111,6 +111,7 @@ export function SistemaVista({ sistema }: { sistema: SistemaDef }) {
                 </p>
               </Seccion>
 
+              {c.pendientes.length > 0 && (
               <Seccion titulo="Lo que falta">
                 <ul className="flex flex-col gap-1.5">
                   {c.pendientes.map((p) => (
@@ -124,6 +125,7 @@ export function SistemaVista({ sistema }: { sistema: SistemaDef }) {
                   ✔ cerrado · ✋ falta aprobación humana · ❓ falta información · ○ pendiente
                 </p>
               </Seccion>
+              )}
     </>
   ) : null;
   return (

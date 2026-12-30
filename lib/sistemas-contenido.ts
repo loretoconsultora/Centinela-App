@@ -75,13 +75,8 @@ export const CONTENIDO: Record<string, ContenidoSistema> = {
       { id: "11", tema: "Compuerta 1", decision: "Cerrada: Claudia revisó I1 a I8 y no hay variables macro de Emiliana.", deAny: true },
       { id: "12", tema: "Dueña y aprobación", decision: "Mónica es la única dueña del S1 y aprueba cada salida.", deAny: true },
     ],
-    pendientes: [
-      { texto: "Verificar las 7 cifras señaladas", quien: "Yrabel", marca: "aprobacion" },
-      { texto: "Doble calificación por área", quien: "Claudia e Yrabel", marca: "aprobacion" },
-      { texto: "Dar destino a los 5 hallazgos del almacén", quien: "Claudia", marca: "aprobacion" },
-      { texto: "Aprobar cada salida de la corrida", quien: "Mónica", marca: "aprobacion" },
-      { texto: "Correr el sistema en la plataforma con IA (documentos ya precargados desde Insumos para S1)", quien: "Loreto", marca: "pendiente" },
-    ],
+    // Las revisiones de Yrabel y Claudia y la aprobación de Mónica ya van dentro de la corrida.
+    pendientes: [],
   },
   s2: {
     proposito:
