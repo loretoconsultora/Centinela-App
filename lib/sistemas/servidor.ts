@@ -10,8 +10,33 @@ export type SesionOk = Extract<Sesion, { estado: "ok" }>;
 export const UUID_RE = /^[0-9a-f-]{36}$/i;
 export const MODELO = process.env.SISTEMAS_MODEL || process.env.CENTINELA_MODEL || "claude-opus-5-5";
 
-/** Paso de cada sistema cuyo resultado trae la tabla del almacén de viabilidad. */
-export const PASO_ALMACEN: Record<string, string> = { s1: "1.4", s2: "2.6" };
+/**
+ * Último paso de cada sistema: al aprobarlo se compila el almacén con las
+ * secciones «Almacén de viabilidad» de todos los pasos (una sola consulta a la IA).
+ */
+export const PASO_ALMACEN: Record<string, string> = { s1: "1.7", s2: "2.6" };
+
+/** Saca de un resultado solo su sección «Almacén de viabilidad» (para gastar menos). */
+export function seccionAlmacen(texto: string): string {
+  const lineas = texto.split("\n");
+  let i = -1;
+  lineas.forEach((l, j) => {
+    if (/^\s*(#{1,6}|\*\*)/.test(l) && /almac[eé]n de viabilidad/i.test(l)) i = j;
+  });
+  if (i < 0) return "";
+  const nivel = (lineas[i].match(/^\s*(#+)/)?.[1].length) ?? 6;
+  let fin = lineas.length;
+  for (let j = i + 1; j < lineas.length; j++) {
+    const m = lineas[j].match(/^\s*(#+)\s/);
+    if (m && m[1].length <= nivel) {
+      fin = j;
+      break;
+    }
+  }
+  const sec = lineas.slice(i, fin).join("\n").trim();
+  // Sin filas de tabla (solo «Sin hallazgos nuevos»): no hay nada que compilar.
+  return sec.split("\n").filter((l) => /^\s*\|/.test(l) && !/^\s*\|[\s|:-]+\|\s*$/.test(l)).length > 1 ? sec : "";
+}
 
 export const esAdmin = (s: SesionOk) => s.perfil.roles.includes("administradora");
 export const esNucleo = (s: SesionOk) => esAdmin(s) || s.perfil.roles.includes("revisora_nucleo");
@@ -125,7 +150,7 @@ export async function extraerHallazgos(texto: string, categorias: string[]): Pro
 Clasifica cada uno en una de estas categorías, escrita igual: ${categorias.join(" | ")}. Si ninguna encaja, usa «Otros».
 Responde solo con un arreglo JSON, sin texto antes ni después: [{"titulo": "frase corta", "descripcion": "una o dos oraciones", "fuente": "documento y página o lámina, o vacío", "categoria": "una de la lista"}]. Si no hay hallazgos, responde [].`,
   ].join("\n\n");
-  const salida = await textoDe(prompt, "Extraes datos estructurados en JSON, sin comentarios.", 8000);
+  const salida = await textoDe(prompt, "Extraes datos estructurados en JSON, sin comentarios.", 16000);
   const inicio = salida.indexOf("[");
   const fin = salida.lastIndexOf("]");
   if (inicio < 0 || fin < inicio) return [];

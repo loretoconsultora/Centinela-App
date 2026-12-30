@@ -15,7 +15,8 @@ Reglas fijas:
 - Aplica las mismas reglas a todos los casos, incluido VTG.
 - Un documento que no es un currículo (por ejemplo, las propuestas de contenidos de Venezuela de septiembre 2025, Identidad y Prácticas del Lenguaje) no es un caso: no lo codifiques ni lo cuentes en la comparación entre casos. Úsalo solo como referencia y márcalo así.
 - El currículo de inicial 2005 de Venezuela existe, pero queda fuera del análisis por ahora porque el archivo es muy pesado; menciónalo como pendiente, sin que frene la corrida.
-- Las decisiones marcadas como «decisión de Any» van señaladas con «*».`;
+- Las decisiones marcadas como «decisión de Any» van señaladas con «*».
+- Al final de cada paso, cierra con la sección «## Almacén de viabilidad»: una tabla Hallazgo | Fuente | Por qué no es curricular, solo con lo nuevo que apareció en este paso y que no es curricular (infraestructura, servicios, alimentación, docentes, conectividad, institucional o legal, etc.). Si no hay nada nuevo, escribe debajo «Sin hallazgos nuevos». Esta sección es la que se compila al final para el Almacén.`;
 
 export const PASOS_SISTEMA: Record<string, PasoSistema[]> = {
   s1: [
@@ -26,11 +27,18 @@ export const PASOS_SISTEMA: Record<string, PasoSistema[]> = {
 Tabla: Fuente | Institución | Año | Qué mide | Cobertura (público, privado, nacional, estado) | Grados o edades | Páginas de la ficha | Confiabilidad (alta, media, baja) | Notas.`,
     },
     {
+      id: "1.3",
+      titulo: "Filtrar lo curricular",
+      prompt: `Extrae de las fuentes los datos y hallazgos, cada uno con su página o lámina de origen, y clasifícalos: adquisición de conocimientos (L), implementación curricular (I), contenido (P), migración y trabajo juvenil (M, T) u otro (no curricular). Decide qué se incluye en el diagnóstico y qué no, con su motivo.
+Tabla: Dato o hallazgo | Variable (código del paso 1.1, o «ninguna») | Categoría | Fuente y página | Se incluye (sí, no, solo contexto) | Motivo.
+Todo lo que no es curricular (por ejemplo PAE, fallas de agua, luz y transporte, dispositivos e internet, sueldos docentes, propuestas institucionales) no se descarta: va en la sección «Almacén de viabilidad» del final, con su fuente. Explica en una línea, antes de esa sección, cuántos hallazgos pasan al almacén.`,
+    },
+    {
       id: "1.4",
       titulo: "Tabla maestra",
-      prompt: `Arma la tabla maestra de variables de lo logrado (L) e implementado (I) con los datos de las fuentes. Califica solo Lenguaje y Matemática; L6 (ciencias, sociales, inglés) se lista como «no se califica por falta de datos». Incluye las variables de migración y trabajo juvenil de ENCOVI 2025 definidas en el paso 1.1 (M1 a M3 y T1 a T3), con la lámina de origen.
+      prompt: `Arma la tabla maestra solo con los datos que el paso 1.3 dejó dentro del diagnóstico: lo logrado (L) e implementado (I). Califica solo Lenguaje y Matemática; L6 (ciencias, sociales, inglés) se lista como «no se califica por falta de datos». Incluye las variables de migración y trabajo juvenil de ENCOVI 2025 definidas en el paso 1.1 (M1 a M3 y T1 a T3), con la lámina de origen.
 Tabla: Código | Variable | Área | Grado o tramo | Valor | Unidad | Fuente y página | Año | Semáforo de confianza (verde, amarillo, rojo) | Nota.
-Lo que no sea curricular va en una tabla aparte «Almacén de viabilidad»: Hallazgo | Fuente | Por qué no es curricular.`,
+No repitas en el almacén lo que el paso 1.3 ya mandó; solo lo nuevo.`,
     },
     {
       id: "1.5",
@@ -95,7 +103,7 @@ Tabla: Caso | Variable | Cita textual | Página | Presencia (0-3) | Orientación
       id: "2.6",
       titulo: "Justificación del currículo nuevo",
       prompt: `Propósito de S2*: justificar por qué hace falta un currículo nuevo y aportar insumos para el alcance, los propósitos, los fines y los principios. No definas el modelo pedagógico (eso es del Sistema 5).
-Redacta el documento de justificación en párrafos, con la fuente al lado de cada afirmación. Después: lista de elementos diferenciadores y lista de elementos similares (Elemento | Frente a qué caso | Evidencia). Cierra con la compuerta 2: Criterio | Cumple | Falla | Dónde, y la lista de pendientes (incluye México e Italia). Al final, la tabla «Almacén de viabilidad» con lo que apareció en el análisis y no es curricular: Hallazgo | Fuente | Por qué no es curricular.`,
+Redacta el documento de justificación en párrafos, con la fuente al lado de cada afirmación. Después: lista de elementos diferenciadores y lista de elementos similares (Elemento | Frente a qué caso | Evidencia). Cierra con la compuerta 2: Criterio | Cumple | Falla | Dónde, y la lista de pendientes (incluye México e Italia).`,
     },
   ],
 };

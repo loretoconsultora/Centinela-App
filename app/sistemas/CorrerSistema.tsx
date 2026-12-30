@@ -847,14 +847,16 @@ export function CorrerSistema({
           {!resultadoListo ? (
             <p className="text-sm text-foreground-muted">Se habilita al correr el paso {ultimo?.id}.</p>
           ) : (
-            [...pasos].reverse().filter((p) => ["1.7", "1.6", "1.4"].includes(p.id) && estado.resultados[p.id]?.texto).map((p) => (
+            [...pasos].reverse().filter((p) => ["1.7", "1.6", "1.4", "1.3"].includes(p.id) && estado.resultados[p.id]?.texto).map((p) => (
               <details key={p.id} open={p.id === ultimo?.id} className="rounded-[10px] border border-border p-3">
                 <summary className="cursor-pointer text-sm font-medium text-foreground">
                   {p.id === "1.7"
                     ? "Resumen de la situación y compuerta 2"
                     : p.id === "1.6"
                       ? "Nota por área, acción y preguntas detonadoras para el Sistema 3"
-                      : "Tabla maestra"}
+                      : p.id === "1.4"
+                        ? "Tabla maestra"
+                        : "Lo que se filtró: qué entra al diagnóstico y qué pasa al almacén"}
                   <span className="ml-2 text-xs font-normal text-foreground-muted">
                     paso {p.id}
                     {estado.resultados[p.id]?.aprobado ? " · aprobado" : " · falta aprobar"}

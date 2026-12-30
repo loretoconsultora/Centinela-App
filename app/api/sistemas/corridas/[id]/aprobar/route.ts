@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { avisar, guardarHallazgos, PASO_ALMACEN, puedeAprobar, sesionSistemas, UUID_RE } from "@/lib/sistemas/servidor";
+import { avisar, guardarHallazgos, PASO_ALMACEN, puedeAprobar, seccionAlmacen, sesionSistemas, UUID_RE } from "@/lib/sistemas/servidor";
+import { PASOS_SISTEMA } from "@/lib/sistemas-pasos";
 
 export const maxDuration = 300;
 
@@ -92,14 +93,33 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // Almacén de viabilidad.
   let hallazgos = 0;
+  // Cada paso deja su sección «Almacén de viabilidad»; al aprobar el último
+  // paso se juntan todas y la IA las clasifica en una sola consulta.
   if (PASO_ALMACEN[sistema] === b.paso) {
-    hallazgos = await guardarHallazgos(admin, {
-      sistema,
-      origen: `Paso ${b.paso}`,
-      corridaRef: id,
-      texto: b.texto,
-      usuario: sesion.user.id,
-    });
+    const { data: versiones } = await admin
+      .from("sistemas_paso_versiones")
+      .select("paso, version, texto")
+      .eq("corrida_id", id)
+      .order("version", { ascending: false });
+    const ultimaPorPaso = new Map<string, string>();
+    for (const v of versiones ?? []) if (!ultimaPorPaso.has(v.paso as string)) ultimaPorPaso.set(v.paso as string, v.texto as string);
+    ultimaPorPaso.set(b.paso, b.texto);
+    const bloques = (PASOS_SISTEMA[sistema] ?? [])
+      .map((p) => {
+        const texto = ultimaPorPaso.get(p.id);
+        const sec = texto ? seccionAlmacen(texto) : "";
+        return sec ? `## Paso ${p.id} · ${p.titulo}\n${sec}` : "";
+      })
+      .filter(Boolean);
+    if (bloques.length) {
+      hallazgos = await guardarHallazgos(admin, {
+        sistema,
+        origen: "Compilado al cierre de la corrida",
+        corridaRef: id,
+        texto: `Junta los hallazgos de todos los pasos en una sola lista, sin repetir los que aparecen en más de un paso. En la fuente indica también el paso de donde sale.\n\n${bloques.join("\n\n")}`,
+        usuario: sesion.user.id,
+      });
+    }
   }
   return NextResponse.json({ ok: true, version, avisadas: nuevas.length, hallazgos });
 }

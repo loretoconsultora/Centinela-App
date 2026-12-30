@@ -13,6 +13,9 @@ export function AlmacenCorrida({ sistemaId, corridaId }: { sistemaId: string; co
           Abrir el Almacén de Viabilidad
         </Link>
       </div>
+      <p className="text-xs text-foreground-muted">
+        Cada paso aparta lo no curricular; al aprobar el último paso la IA lo junta todo, sin repetidos, y lo clasifica aquí.
+      </p>
       <AlmacenLista sistema={sistemaId} corrida={corridaId} compacto silencioso />
     </section>
   );
