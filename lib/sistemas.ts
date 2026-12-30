@@ -17,13 +17,13 @@ export const SISTEMAS: SistemaDef[] = [
     id: "s1",
     nombre: "Sistema 1 · Diagnóstico de la situación educativa",
     descripcion: "Lo prescrito, lo implementado y lo logrado, con SECEL, PISA y ENCOVI 2025.",
-    estado: "en_desarrollo",
+    estado: "por_correr",
   },
   {
     id: "s2",
     nombre: "Sistema 2 · Análisis de los currículos",
     descripcion: "Compara los currículos anteriores y de referencia con el perfil de VTG y justifica el currículo nuevo.",
-    estado: "en_desarrollo",
+    estado: "por_correr",
   },
 ];
 

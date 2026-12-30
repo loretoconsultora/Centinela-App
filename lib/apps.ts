@@ -3,7 +3,7 @@
 // se guardan en public.profiles.apps (no se renombran una vez en uso).
 
 export type AppId = "centinela" | "consenso_dialogo" | "sistemas";
-export type EstadoApp = "activa" | "en_desarrollo";
+export type EstadoApp = "activa" | "por_correr" | "en_desarrollo";
 
 export interface AppDef {
   id: AppId;
@@ -52,5 +52,6 @@ export function appPorId(id: AppId): AppDef {
 
 export const ESTADO_APP_LABEL: Record<EstadoApp, string> = {
   activa: "Activa",
+  por_correr: "Por correr",
   en_desarrollo: "En desarrollo",
 };

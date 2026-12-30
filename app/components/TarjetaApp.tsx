@@ -35,7 +35,7 @@ export function TarjetaApp({
         )}
         <span
           className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-            estado === "activa"
+            estado === "activa" || estado === "por_correr"
               ? "border-border bg-surface text-verde"
               : "border-border bg-surface text-[#8a6d00]"
           }`}
