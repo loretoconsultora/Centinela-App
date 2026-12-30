@@ -97,14 +97,26 @@ El diagnóstico es informativo y de decisión. Criterio central (Mónica): el es
 | L5 | Referencia regional | Miranda en PISA 2009+ | Puntos y niveles | Informe PISA-SECEL | Contexto |
 | L6 | Ciencias y otras áreas | Ciencias, sociales, inglés y otras áreas | Sin dato | Sin dato | A, no se califica por ahora |
 
-Variables de migración y trabajo juvenil: se incluyen con ENCOVI 2025, por definir (Loreto y Mónica).
+### Migración y trabajo juvenil*
+Nivel implementado (contexto del aula y su entorno). Fuente: ENCOVI 2025, con el nombre de la lámina.
+
+| ID | Variable | Definición operativa | Escala | Fuente (lámina de ENCOVI 2025) | Decisión |
+|---|---|---|---|---|---|
+| M1 | Efecto de la emigración en la población | Población estimada en 2025 frente a la proyectada, y cambios en los hogares atribuidos a la emigración | Millones de personas y % | «Estimaciones de la población venezolana», «Hogares: perfil demográfico» | D |
+| M2 | Retorno de migrantes | % de personas emigradas que retornaron, por país de procedencia y antigüedad, y si retorna primero la población infantil | % | «Migrantes retornados reportados por los hogares» | C, D |
+| M3 | Intención de retorno | % de migrantes con planes de retornar | % | «Propensión a retornar entre hombres y mujeres migrantes» | D |
+| T1 | Desescolarización por trabajo | % de adolescentes (12 a 17) y jóvenes (18 a 24) fuera de la escuela cuya razón principal es «tiene que trabajar» | % | «Razón principal de la desescolarización de adolescentes y jóvenes» | B, C |
+| T2 | Desescolarización por cuidado de hijos u hogar | % de adolescentes y jóvenes fuera de la escuela cuya razón principal es cuidar hijos u hogar | % | «Razón principal de la desescolarización de adolescentes y jóvenes» | B, C |
+| T3 | Participación laboral de jóvenes de 15 a 24 | Población económicamente activa de 15 a 24 años, por sexo | Millares | «Población en edad de trabajar y población económicamente activa» | C |
+
+Límite: ENCOVI no trae datos de niños que se quedaron sin sus padres ni de niños que llegan con otros currículos. Se marca «sin dato».
 
 ### Compuerta 1: cerrada
 - Claudia revisó las variables I1 a I8.*
 - No hay variables macro de Emiliana: la matriz queda como está.*
 - Mónica es la única dueña del S1 y aprueba cada salida, paso por paso, con el botón Aprobar.*
 
-\* Decisión de Any, a partir de los comentarios del equipo.
+\* Decisión de Any, a partir de los comentarios del equipo. Las variables M y T las definió Loreto con ENCOVI 2025, a pedido de Any.
 
 Fuente: «Sistema 1 · Corrida de procesos y pasos (v0.2)», 7 de diciembre de 2026.`,
     },

@@ -65,7 +65,7 @@ export const CONTENIDO: Record<string, ContenidoSistema> = {
       { id: "2", tema: "Nivel esperado", decision: "Estándares internacionales, con columna de acción para el diseño curricular." },
       { id: "2b", tema: "Acción por nivel", decision: "Crítico: nivelación. Débil: refuerzo. En desarrollo: consolidación (ajustar secuencia y tiempos y revisar en la siguiente medición). Adecuado: profundización (subir la exigencia hacia el estándar internacional).", deAny: true },
       { id: "3", tema: "Matemática", decision: "Sigue en Crítico. Basta una fuente en dos cursos." },
-      { id: "4", tema: "Migración y trabajo juvenil", decision: "Se incluyen, con las variables de ENCOVI 2025." },
+      { id: "4", tema: "Migración y trabajo juvenil", decision: "Se incluyen, con las variables M1 a M3 y T1 a T3 de ENCOVI 2025 (ver paso 1.1).", deAny: true },
       { id: "5", tema: "Relación con S2", decision: "S1 cierra sin la síntesis del currículo vigente; esa comparación va en S2." },
       { id: "6", tema: "Fuente que pesa más", decision: "SECEL y PISA. El MPPE queda fuera por falta de rigor." },
       { id: "7", tema: "Eventos de alto impacto", decision: "Queda como hipótesis sin dato." },
@@ -76,7 +76,6 @@ export const CONTENIDO: Record<string, ContenidoSistema> = {
       { id: "12", tema: "Dueña y aprobación", decision: "Mónica es la única dueña del S1 y aprueba cada salida.", deAny: true },
     ],
     pendientes: [
-      { texto: "Definir las variables de migración y trabajo juvenil y sacarlas de ENCOVI 2025", quien: "Loreto y Mónica", marca: "info" },
       { texto: "Verificar las 7 cifras señaladas", quien: "Yrabel", marca: "aprobacion" },
       { texto: "Doble calificación por área", quien: "Claudia e Yrabel", marca: "aprobacion" },
       { texto: "Dar destino a los 5 hallazgos del almacén", quien: "Claudia", marca: "aprobacion" },

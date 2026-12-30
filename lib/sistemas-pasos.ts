@@ -28,7 +28,7 @@ Tabla: Fuente | Institución | Año | Qué mide | Cobertura (público, privado, 
     {
       id: "1.4",
       titulo: "Tabla maestra",
-      prompt: `Arma la tabla maestra de variables de lo logrado (L) e implementado (I) con los datos de las fuentes. Califica solo Lenguaje y Matemática; L6 (ciencias, sociales, inglés) se lista como «no se califica por falta de datos». Incluye las variables de migración y trabajo juvenil de ENCOVI 2025.
+      prompt: `Arma la tabla maestra de variables de lo logrado (L) e implementado (I) con los datos de las fuentes. Califica solo Lenguaje y Matemática; L6 (ciencias, sociales, inglés) se lista como «no se califica por falta de datos». Incluye las variables de migración y trabajo juvenil de ENCOVI 2025 definidas en el paso 1.1 (M1 a M3 y T1 a T3), con la lámina de origen.
 Tabla: Código | Variable | Área | Grado o tramo | Valor | Unidad | Fuente y página | Año | Semáforo de confianza (verde, amarillo, rojo) | Nota.
 Lo que no sea curricular va en una tabla aparte «Almacén de viabilidad»: Hallazgo | Fuente | Por qué no es curricular.`,
     },
