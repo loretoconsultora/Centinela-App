@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PlataformaShell } from "@/app/components/PlataformaShell";
+import { AlmacenCorrida } from "@/app/sistemas/AlmacenCorrida";
 import { CorridaCompleta } from "@/app/consenso-dialogo/CorridaCompleta";
 import { ContextoPanel, InformacionAdicionalPanel } from "@/app/consenso-dialogo/ContextoPanel";
 import { CAMPOS_REUNION, InsumosPanel } from "@/app/consenso-dialogo/InsumosPanel";
@@ -175,6 +176,7 @@ function Contenido({ id }: { id: string }) {
           </p>
         )}
       </div>
+      <AlmacenCorrida sistemaId="s3" corridaId={id} />
     </>
   );
 }

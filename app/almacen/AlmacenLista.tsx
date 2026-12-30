@@ -34,12 +34,26 @@ const NOMBRE_SISTEMA: Record<string, string> = {
 
 // Hallazgos del Almacén de Viabilidad agrupados por categoría. Mientras no se
 // marca «Resuelto», el hallazgo sale en amarillo como pendiente.
-export function AlmacenLista({ sistema, corrida, compacto }: { sistema?: string; corrida?: string | null; compacto?: boolean }) {
+export function AlmacenLista({
+  sistema,
+  corrida,
+  compacto,
+  silencioso,
+}: {
+  sistema?: string;
+  corrida?: string | null;
+  compacto?: boolean;
+  /** Si la persona no tiene acceso al Almacén, no se muestra nada. */
+  silencioso?: boolean;
+}) {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filtroSistema, setFiltroSistema] = useState(sistema ?? "");
   const [verResueltos, setVerResueltos] = useState(true);
   const [nuevaCat, setNuevaCat] = useState("");
+  const [sinAcceso, setSinAcceso] = useState(false);
+  const [form, setForm] = useState<null | { sistema: string; titulo: string; descripcion: string; fuente: string; categoria_id: string; asignado_a: string; fecha_compromiso: string }>(null);
+  const [guardando, setGuardando] = useState(false);
 
   const cargar = useCallback(async () => {
     const q = new URLSearchParams();
@@ -48,6 +62,7 @@ export function AlmacenLista({ sistema, corrida, compacto }: { sistema?: string;
     const r = await fetch(`/api/almacen?${q}`);
     const d = await r.json().catch(() => null);
     if (!r.ok) {
+      if (r.status === 403) setSinAcceso(true);
       setError(d?.error || "No se pudo leer el Almacén.");
       return;
     }
@@ -91,6 +106,32 @@ export function AlmacenLista({ sistema, corrida, compacto }: { sistema?: string;
     setDatos((x) => (x ? { ...x, categorias: [...x.categorias, d.categoria] } : x));
   };
 
+  const agregar = async () => {
+    if (!form) return;
+    setGuardando(true);
+    setError(null);
+    const r = await fetch("/api/almacen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...form,
+        corrida_ref: corrida ?? null,
+        categoria_id: form.categoria_id || null,
+        asignado_a: form.asignado_a || null,
+        fecha_compromiso: form.fecha_compromiso || null,
+      }),
+    });
+    const d = await r.json().catch(() => ({}));
+    setGuardando(false);
+    if (!r.ok) {
+      setError(d.error || "No se pudo guardar.");
+      return;
+    }
+    setForm(null);
+    setDatos((x) => (x ? { ...x, hallazgos: [d.hallazgo, ...x.hallazgos] } : x));
+  };
+
+  if (sinAcceso && silencioso) return null;
   if (error && !datos) return <p className="text-sm text-rojo">{error}</p>;
   if (!datos) return <p className="text-sm text-foreground-muted">Cargando el almacén…</p>;
   if (datos.sinTabla) {
@@ -147,6 +188,102 @@ export function AlmacenLista({ sistema, corrida, compacto }: { sistema?: string;
               </button>
             </span>
           )}
+        </div>
+      )}
+      {datos.nucleo && !form && (
+        <button
+          type="button"
+          className="self-start rounded-[10px] bg-foreground px-3.5 py-2 text-sm font-medium text-background"
+          onClick={() =>
+            setForm({ sistema: sistema ?? "s1", titulo: "", descripcion: "", fuente: "", categoria_id: "", asignado_a: "", fecha_compromiso: "" })
+          }
+        >
+          Agregar hallazgo
+        </button>
+      )}
+      {form && (
+        <div className="rounded-[10px] border border-border p-3 flex flex-col gap-2 text-sm">
+          <p className="font-medium text-foreground">Nuevo hallazgo para el Almacén</p>
+          {!sistema && (
+            <select
+              value={form.sistema}
+              onChange={(e) => setForm({ ...form, sistema: e.target.value })}
+              className="rounded-[10px] border border-border px-3 py-2"
+              aria-label="Sistema"
+            >
+              {Object.entries(NOMBRE_SISTEMA).map(([id, n]) => (
+                <option key={id} value={id}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          )}
+          <input
+            value={form.titulo}
+            onChange={(e) => setForm({ ...form, titulo: e.target.value })}
+            placeholder="Hallazgo (frase corta)"
+            className="rounded-[10px] border border-border px-3 py-2"
+          />
+          <textarea
+            value={form.descripcion}
+            onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
+            placeholder="Descripción o comentarios (opcional)"
+            className="min-h-[60px] rounded-[10px] border border-border p-3"
+          />
+          <input
+            value={form.fuente}
+            onChange={(e) => setForm({ ...form, fuente: e.target.value })}
+            placeholder="Fuente (opcional)"
+            className="rounded-[10px] border border-border px-3 py-2"
+          />
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={form.categoria_id}
+              onChange={(e) => setForm({ ...form, categoria_id: e.target.value })}
+              className="rounded-[10px] border border-border px-3 py-2"
+              aria-label="Categoría"
+            >
+              <option value="">Categoría</option>
+              {datos.categorias.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.nombre}
+                </option>
+              ))}
+            </select>
+            <select
+              value={form.asignado_a}
+              onChange={(e) => setForm({ ...form, asignado_a: e.target.value })}
+              className="rounded-[10px] border border-border px-3 py-2"
+              aria-label="Asignar a"
+            >
+              <option value="">Asignar a (opcional)</option>
+              {datos.personas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nombre}
+                </option>
+              ))}
+            </select>
+            <input
+              type="date"
+              value={form.fecha_compromiso}
+              onChange={(e) => setForm({ ...form, fecha_compromiso: e.target.value })}
+              className="rounded-[10px] border border-border px-3 py-2"
+              aria-label="Fecha (opcional)"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className="rounded-[10px] border border-border px-3.5 py-2 font-medium" onClick={() => setForm(null)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={!form.titulo.trim() || guardando}
+              onClick={() => void agregar()}
+              className="rounded-[10px] bg-foreground px-3.5 py-2 font-medium text-background disabled:opacity-40"
+            >
+              {guardando ? "Guardando…" : "Guardar hallazgo"}
+            </button>
+          </div>
         </div>
       )}
       {error && <p className="text-sm text-rojo">{error}</p>}

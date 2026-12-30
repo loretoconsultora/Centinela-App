@@ -820,9 +820,7 @@ export function CorrerSistema({
         </details>
       )}
 
-      {!base && servidor === "si" && corridaId && Object.values(estado.resultados).some((r) => r.aprobado) && (
-        <AlmacenCorrida sistemaId={sistemaId} corridaId={corridaId} />
-      )}
+      {servidor === "si" && (!base || pantalla === 3) && <AlmacenCorrida sistemaId={sistemaId} corridaId={corridaId} />}
 
       {base && pantalla === 3 && (
         <div className="flex flex-wrap gap-2">

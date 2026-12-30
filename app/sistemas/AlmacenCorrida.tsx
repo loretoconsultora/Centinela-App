@@ -13,11 +13,7 @@ export function AlmacenCorrida({ sistemaId, corridaId }: { sistemaId: string; co
           Abrir el Almacén de Viabilidad
         </Link>
       </div>
-      {corridaId ? (
-        <AlmacenLista sistema={sistemaId} corrida={corridaId} compacto />
-      ) : (
-        <p className="text-xs text-foreground-muted">Aparecen al aprobar el paso con la tabla del almacén.</p>
-      )}
+      <AlmacenLista sistema={sistemaId} corrida={corridaId} compacto silencioso />
     </section>
   );
 }
