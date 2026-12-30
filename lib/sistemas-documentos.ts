@@ -41,10 +41,16 @@ export const BASE_SISTEMA: Record<string, BaseSistema> = {
         enlace: drive("1xIJfpytPXkJkbJAPaQ9_WhHzPbhCTcXL"),
       },
       {
-        id: "pisa-2025",
-        titulo: "PISA 2025 Results, Volume I (OCDE)",
-        porque: "Referencia internacional para el nivel esperado en Lenguaje y Matemática.",
-        enlace: drive("1D9EMzTvaMkzngB_3ZCmojWFEm0ru_jZy"),
+        id: "pisa-2025-p1",
+        titulo: "PISA 2025, Volume I (OCDE), parte 1: resumen y resultados por materia",
+        porque: "Referencia internacional para el nivel esperado en Lenguaje y Matemática: resumen ejecutivo, qué es PISA y resultados de 2025.",
+        enlace: drive("1KnUvD0PeSC0LzcRzLddo3od1AXex3rHF"),
+      },
+      {
+        id: "pisa-2025-p2",
+        titulo: "PISA 2025, Volume I (OCDE), parte 2: cambios entre ciclos y resultados por país",
+        porque: "Tendencia entre ciclos y resultados por país, para comparar con América Latina.",
+        enlace: drive("1QBL3j8Wcajqq7LP0ubT8qLTb_8AsNxUn"),
       },
       {
         id: "encovi-2025",
