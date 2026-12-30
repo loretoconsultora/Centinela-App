@@ -137,7 +137,8 @@ export const CONTENIDO: Record<string, ContenidoSistema> = {
     ],
     casos: [
       { caso: "Venezuela 1997", documentos: "Currículo Básico Nacional 1997 (.docx)", enlace: "https://drive.google.com/file/d/1WQ5z9lAKqofi_EOoPtp_535aiZFW6sJ6/view", estado: "cerrado", nota: "Básica" },
-      { caso: "Venezuela chavista", documentos: "Currículo Bolivariano Nacional, secundaria 2007", enlace: "https://drive.google.com/file/d/1L3CAW2bP226lS18mLQWiDh1KQ2r5FQEL/view", estado: "info", nota: "Media. Faltan inicial y primaria 2007 (las tiene Claudia)" },
+      { caso: "Venezuela chavista", documentos: "Currículo Bolivariano 2007: inicial, primaria y secundaria", enlace: "https://drive.google.com/file/d/1L3CAW2bP226lS18mLQWiDh1KQ2r5FQEL/view", estado: "cerrado", nota: "Inicial, primaria y media. Inicial y primaria las mandó Claudia" },
+      { caso: "Venezuela 2025 (en consulta)", documentos: "Propuestas de contenidos de septiembre 2025: Identidad y Prácticas del Lenguaje", enlace: "https://drive.google.com/file/d/17j2aoCOE7uT_Bfy8z_1t2Dhe8PmwQfXQ/view", estado: "cerrado", nota: "Documentos para la consulta. Los mandó Claudia" },
       { caso: "Cuba", documentos: "Adaptaciones curriculares 2020-2021: primaria, primera infancia, escuelas pedagógicas", estado: "cerrado", nota: "Inicial, primaria y media superior" },
       { caso: "China", documentos: "Estándar curricular nacional; plan de educación obligatoria (traducción)", estado: "cerrado", nota: "Básica" },
       { caso: "Rusia", documentos: "Plan unificado soviético, era stalinista, sistema actual y estándares federales", estado: "cerrado", nota: "Histórico y actual" },
@@ -160,7 +161,7 @@ export const CONTENIDO: Record<string, ContenidoSistema> = {
     ],
     pendientes: [
       { texto: "Currículos de México e Italia", quien: "Sin responsable por ahora", marca: "pendiente" },
-      { texto: "Currículos de inicial y primaria 2007", quien: "Claudia", marca: "info" },
+      { texto: "Currículo de inicial 2005", quien: "Claudia", marca: "info" },
       { texto: "Confirmar la dueña de las variables de autonomía y emprendimiento", quien: "Mónica", marca: "info" },
       { texto: "Aprobar la compuerta 1 (marco y libro de códigos)", quien: "Mónica", marca: "aprobacion" },
       { texto: "Correr el sistema en la plataforma con IA", quien: "Loreto, tras la clave nueva de la API", marca: "pendiente" },
