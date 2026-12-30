@@ -106,8 +106,8 @@ Una fila por cada variable del libro de códigos, sin saltarte ninguna. Tabla: I
     {
       id: "2.5",
       titulo: "Escenarios y sensibilidad",
-      docs: "ninguno",
-      prompt: `Alcance de la simulación*: A (perfiles y sensibilidad) y B (escenarios con juicio de expertos). No hagas modelo predictivo.
+      docs: ["s1-diagnostico"],
+      prompt: `Alcance de la simulación*: A (perfiles y sensibilidad) y B (escenarios con juicio de expertos). No hagas modelo predictivo. Toma como punto de partida la situación de los aprendizajes del diagnóstico del Sistema 1.
 1) Influencia: Variable | Influye en | Influencia 0-3 | Dependencia 0-3 | Razón (propuesta para que califiquen Mónica y Claudia).
 2) Escenarios: seguir un régimen de referencia, seguir el modelo chavista, seguir el perfil VTG. Escenario | Supuestos | Variables que cambian | Efecto esperado | Lo que no puede afirmar.
 3) Sensibilidad: mueve una variable clave a la vez. Variable | De → a | Cambio en el perfil | Distancia a cada modelo. No es una predicción.`,
@@ -115,8 +115,8 @@ Una fila por cada variable del libro de códigos, sin saltarte ninguna. Tabla: I
     {
       id: "2.6",
       titulo: "Justificación del currículo nuevo",
-      docs: "ninguno",
-      prompt: `Propósito de S2*: justificar por qué hace falta un currículo nuevo y aportar insumos para el alcance, los propósitos, los fines y los principios. No definas el modelo pedagógico (eso es del Sistema 5).
+      docs: ["s1-diagnostico"],
+      prompt: `Propósito de S2*: justificar por qué hace falta un currículo nuevo y aportar insumos para el alcance, los propósitos, los fines y los principios. No definas el modelo pedagógico (eso es del Sistema 5). Usa el diagnóstico del Sistema 1 (situación de los aprendizajes) como evidencia de por qué hace falta un currículo nuevo, y cítalo como «S1, paso 1.7» o «S1, paso 1.6».
 Redacta el documento de justificación en párrafos, con la fuente al lado de cada afirmación. Después: lista de elementos diferenciadores y lista de elementos similares (Elemento | Frente a qué caso | Evidencia). Cierra con la compuerta 2: Criterio | Cumple | Falla | Dónde, y la lista de pendientes (incluye México e Italia).`,
     },
   ],

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { obtenerSesion } from "@/lib/sesion";
 import { puedeUsarApp } from "@/lib/acceso";
-import { extraerDeArchivo, extraerDeLink } from "@/lib/extract";
+import { conLimite, extraerDeArchivo, extraerDeLink } from "@/lib/extract";
 
 export const maxDuration = 120;
 
@@ -21,7 +21,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ nombre: archivo.name, ...r });
     }
     if (typeof link === "string" && link.trim()) {
-      const r = await extraerDeLink(link.trim());
+      // Documentos acordados: se leen completos (hasta 1.6 millones de caracteres) y la plataforma los parte.
+      const completo = form.get("completo") === "1";
+      const r = completo ? await conLimite(1_600_000, () => extraerDeLink(link.trim())) : await extraerDeLink(link.trim());
       return NextResponse.json({ nombre: link.trim(), ...r });
     }
     return NextResponse.json({ error: "Sube un archivo o pega un link." }, { status: 400 });

@@ -11,6 +11,7 @@ import * as mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 export interface ExtraccionResultado {
   texto: string;
@@ -19,10 +20,18 @@ export interface ExtraccionResultado {
 
 const MAX_CHARS = 180_000; // margen prudente para no exceder el contexto del modelo
 
+// Los sistemas leen documentos largos completos y los parten en partes; el
+// límite se cambia solo dentro de esa llamada.
+const limite = new AsyncLocalStorage<number>();
+export function conLimite<T>(maxChars: number, fn: () => Promise<T>): Promise<T> {
+  return limite.run(maxChars, fn);
+}
+
 function truncar(texto: string): ExtraccionResultado {
-  if (texto.length > MAX_CHARS) {
+  const max = limite.getStore() ?? MAX_CHARS;
+  if (texto.length > max) {
     return {
-      texto: texto.slice(0, MAX_CHARS),
+      texto: texto.slice(0, max),
       advertencia:
         "El documento es muy extenso y se truncó para el análisis; la calificación se basó solo en la primera parte del texto.",
     };

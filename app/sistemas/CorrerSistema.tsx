@@ -12,6 +12,9 @@ interface Insumo {
   texto: string;
   /** id del documento acordado, si vino solo desde el Drive. */
   acordado?: string;
+  /** Si el documento es largo, en qué parte va (1, 2…) y cuántas son. */
+  parte?: number;
+  partes?: number;
   fecha?: string;
   responsable?: string;
   porque?: string;
@@ -57,6 +60,21 @@ function estable(v: unknown): string {
   return JSON.stringify(v ?? null);
 }
 
+/** Parte un documento largo en trozos de hasta 170 mil caracteres, cortando en un salto de párrafo. */
+function partir(texto: string, max = 170_000): string[] {
+  const trozos: string[] = [];
+  let resto = texto;
+  while (resto.length > max) {
+    let corte = resto.lastIndexOf("\n\n", max);
+    if (corte < max * 0.6) corte = resto.lastIndexOf("\n", max);
+    if (corte < max * 0.6) corte = max;
+    trozos.push(resto.slice(0, corte).trim());
+    resto = resto.slice(corte);
+  }
+  if (resto.trim()) trozos.push(resto.trim());
+  return trozos.length ? trozos : [""];
+}
+
 const ahora = () =>
   new Date().toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
 
@@ -82,7 +100,10 @@ export function CorrerSistema({
     if (typeof window === "undefined") return VACIO;
     try {
       const g = localStorage.getItem(clave);
-      return g ? (JSON.parse(g) as Estado) : VACIO;
+      if (!g) return VACIO;
+      // Los documentos acordados se vuelven a traer completos del Drive al abrir.
+      const e = JSON.parse(g) as Estado;
+      return { ...e, insumos: (e.insumos ?? []).filter((i) => !i.acordado) };
     } catch {
       return VACIO;
     }
@@ -115,10 +136,12 @@ export function CorrerSistema({
   const corridaRef = useRef<string | null>(null);
   const ocupadoRef = useRef(false);
 
+  // Lo que se guarda: sin la pantalla y sin el texto de los documentos
+  // acordados, que se vuelven a traer solos del Drive (así no pesa la corrida).
   const sinPantalla = (e: Estado) => {
     const { pantalla: _p, ...resto } = e;
     void _p;
-    return resto;
+    return { ...resto, insumos: resto.insumos.filter((i) => !i.acordado) };
   };
 
   const traerCorrida = useCallback(async (inicial: boolean) => {
@@ -139,7 +162,11 @@ export function CorrerSistema({
         // Mientras corre o se aprueba un paso no se pisa lo que hay en pantalla.
         if (remoto !== guardadoRef.current && !ocupadoRef.current) {
           guardadoRef.current = remoto;
-          setEstado((e) => ({ ...VACIO, ...(d.corrida.estado as Estado), pantalla: e.pantalla }));
+          setEstado((e) => {
+            const r = { ...VACIO, ...(d.corrida.estado as Estado) };
+            const propios = (r.insumos ?? []).filter((i) => !i.acordado);
+            return { ...r, insumos: [...e.insumos.filter((i) => i.acordado), ...propios], pantalla: e.pantalla };
+          });
         }
       }
     } catch {
@@ -202,7 +229,11 @@ export function CorrerSistema({
   }, [corriendo, aprobando]);
 
   useEffect(() => {
-    localStorage.setItem(clave, JSON.stringify(estado));
+    try {
+      localStorage.setItem(clave, JSON.stringify({ ...sinPantalla(estado), pantalla: estado.pantalla }));
+    } catch {
+      /* sin espacio en el navegador */
+    }
     window.dispatchEvent(new Event(EVENTO_CORRIDA));
     if (servidor !== "si" || corriendo) return;
     const t = setTimeout(() => void guardarServidor(estado), 1500);
@@ -222,20 +253,47 @@ export function CorrerSistema({
   const cargarBase = async (soloId?: string) => {
     if (!base) return;
     const faltan = base.documentos.filter(
-      (d) => !d.pendiente && (!soloId || d.id === soloId) && !estado.insumos.some((i) => i.acordado === d.id),
+      (d) => !d.pendiente && !d.soloConsulta && (!soloId || d.id === soloId) && !estado.insumos.some((i) => i.acordado === d.id),
     );
     for (const d of faltan) {
       setCargandoBase((c) => ({ ...c, [d.id]: true }));
       try {
-        const form = new FormData();
-        form.append("link", d.enlace);
-        const res = await fetch("/api/sistemas/extraer", { method: "POST", body: form });
-        const j = await res.json().catch(() => ({ error: `El servidor no respondió (código ${res.status}).` }));
-        if (!res.ok) throw new Error(j.error || "No se pudo leer desde el Drive.");
+        let texto = "";
+        if (d.deSistema) {
+          // Resultado aprobado de otro sistema (por ejemplo, el diagnóstico de S1).
+          const r = await fetch(`/api/sistemas/corridas?sistema=${d.deSistema.sistema}`);
+          const j = await r.json().catch(() => ({}));
+          const res = (j.corrida?.estado?.resultados ?? {}) as Record<string, Resultado>;
+          const listos = d.deSistema.pasos.filter((p) => res[p]?.aprobado && res[p].texto);
+          if (!listos.length) {
+            throw new Error(`Todavía no hay pasos aprobados en ${d.deSistema.sistema.toUpperCase()} (${d.deSistema.pasos.join(" y ")}). Se suma solo en cuanto Mónica los apruebe.`);
+          }
+          texto = listos.map((p) => `## ${d.deSistema!.sistema.toUpperCase()}, paso ${p}\n\n${res[p].texto}`).join("\n\n");
+        } else {
+          const form = new FormData();
+          form.append("link", d.enlace);
+          form.append("completo", "1");
+          const res = await fetch("/api/sistemas/extraer", { method: "POST", body: form });
+          const j = await res.json().catch(() => ({ error: `El servidor no respondió (código ${res.status}).` }));
+          if (!res.ok) throw new Error(j.error || "No se pudo leer desde el Drive.");
+          texto = j.texto as string;
+        }
+        const trozos = partir(texto);
         setEstado((e) =>
           e.insumos.some((i) => i.acordado === d.id)
             ? e
-            : { ...e, insumos: [...e.insumos, { nombre: d.titulo, texto: j.texto, acordado: d.id }] },
+            : {
+                ...e,
+                insumos: [
+                  ...e.insumos,
+                  ...trozos.map((t, k) => ({
+                    nombre: trozos.length > 1 ? `${d.titulo} (parte ${k + 1} de ${trozos.length})` : d.titulo,
+                    texto: t,
+                    acordado: d.id,
+                    ...(trozos.length > 1 ? { parte: k + 1, partes: trozos.length } : {}),
+                  })),
+                ],
+              },
         );
         setFallidos((f) => {
           const { [d.id]: _quitado, ...resto } = f;
@@ -327,6 +385,7 @@ export function CorrerSistema({
     const casoDe = (i: Insumo) => base?.documentos.find((d) => d.id === i.acordado)?.caso;
     let lista = estado.insumos;
     if (Array.isArray(docs)) lista = lista.filter((i) => !i.acordado || docs.includes(i.acordado));
+    if (docs === "fichas") lista = lista.filter((i) => !i.parte || i.parte === 1);
     if (caso) {
       // Un caso se codifica solo si tiene documentos propios; los nuevos insumos se suman.
       if (!lista.some((i) => i.acordado && casoDe(i) === caso)) return [];
@@ -370,10 +429,12 @@ export function CorrerSistema({
     if (base?.pasoDefinido) {
       previos.unshift({ id: base.pasoDefinido.id, titulo: base.pasoDefinido.titulo, texto: base.pasoDefinido.texto });
     }
-    if (!def?.porCaso && def?.docs !== "ninguno" && !insumosDelPaso(id).length) {
-      const faltan = Array.isArray(def?.docs)
-        ? (base?.documentos ?? []).filter((d) => (def.docs as string[]).includes(d.id)).map((d) => `«${d.titulo}»`).join(", ")
-        : "los documentos acordados";
+    const requeridos = Array.isArray(def?.docs)
+      ? (base?.documentos ?? []).filter((d) => (def.docs as string[]).includes(d.id) && !d.deSistema)
+      : [];
+    const exige = !def?.porCaso && def?.docs !== "ninguno" && (!Array.isArray(def?.docs) || requeridos.length > 0);
+    if (exige && !insumosDelPaso(id).length) {
+      const faltan = requeridos.length ? requeridos.map((d) => `«${d.titulo}»`).join(", ") : "los documentos acordados";
       setError(`Este paso necesita ${faltan}, que todavía no está cargado.`);
       return;
     }
@@ -588,6 +649,7 @@ export function CorrerSistema({
             <ul className="mt-2 flex flex-col gap-2">
               {base.documentos.map((d) => {
                 const cargado = estado.insumos.find((i) => i.acordado === d.id);
+                const totalCar = estado.insumos.filter((i) => i.acordado === d.id).reduce((n, i) => n + i.texto.length, 0);
                 return (
                   <li key={d.id} className="rounded-[10px] border border-border p-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -598,10 +660,12 @@ export function CorrerSistema({
                         </a>
                       </span>
                       <span className={cargado ? "text-xs text-verde" : fallidos[d.id] || d.pendiente ? "text-xs text-rojo" : "text-xs text-foreground-muted"}>
-                        {d.pendiente && !cargado
+                        {d.soloConsulta
+                          ? "Solo consulta"
+                          : d.pendiente && !cargado
                           ? "Falta el permiso del Drive"
                           : cargado
-                          ? `Cargado · ${cargado.texto.length.toLocaleString("es-MX")} caracteres`
+                          ? `Cargado${cargado.partes ? ` en ${cargado.partes} partes` : ""} · ${totalCar.toLocaleString("es-MX")} caracteres`
                           : cargandoBase[d.id]
                             ? "Leyendo desde el Drive…"
                             : fallidos[d.id]
@@ -611,6 +675,7 @@ export function CorrerSistema({
                     </div>
                     <p className="mt-1 text-foreground-muted">{d.porque}</p>
                     {d.pendiente && !cargado && <p className="mt-1 text-xs text-rojo">{d.pendiente}</p>}
+                    {d.soloConsulta && <p className="mt-1 text-xs text-foreground-muted">{d.soloConsulta}</p>}
                     {!cargado && fallidos[d.id] && (
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <p className="text-xs text-rojo">{fallidos[d.id]}</p>

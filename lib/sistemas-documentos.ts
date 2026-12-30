@@ -10,6 +10,10 @@ export interface DocumentoAcordado {
   caso?: string;
   /** Si todavía no se puede traer del Drive, por qué (no se intenta cargar). */
   pendiente?: string;
+  /** Se lista pero no se lee con IA (por ejemplo, un original sin texto legible). */
+  soloConsulta?: string;
+  /** Viene del resultado aprobado de otro sistema, no del Drive. */
+  deSistema?: { sistema: string; pasos: string[] };
 }
 
 /** Sección de la pantalla de resultado: qué paso mostrar y con qué título. */
@@ -153,16 +157,17 @@ Fuente: «Sistema 1 · Corrida de procesos y pasos (v0.2)», 7 de diciembre de 2
       "No define el modelo pedagógico: eso es del Sistema 5.",
     ],
     documentos: [
-      { id: "s2-variables", caso: "Marco", titulo: "S2 Hoja de ruta y mapa de variables de comparación de currículos", porque: "Las 69 variables del equipo por familia, con su dueña. Base del libro de códigos (paso 2.1).", enlace: "https://docs.google.com/document/d/17YYPrTSuLzJZjWRNIT4IN4_ZnInkhezrXowh35MZXUo/edit", pendiente: "Falta copiarlo a la carpeta «Insumos para S2» para que la plataforma lo lea." },
+      { id: "s2-variables", caso: "Marco", titulo: "S2 Hoja de ruta y mapa de variables de comparación de currículos", porque: "Las 69 variables del equipo por familia, con su dueña. Base del libro de códigos (paso 2.1).", enlace: "https://docs.google.com/document/d/11Op6_peIJTTTiCbUxNhrHeyiQlCpq1KuMJi2q8WWzYo/edit" },
+      { id: "s1-diagnostico", caso: "Marco", titulo: "Diagnóstico del Sistema 1 (resumen 1.7 y nota por área 1.6)", porque: "La situación de los aprendizajes en Venezuela: evidencia de por qué hace falta un currículo nuevo. Se trae sola de la corrida de S1, con lo último que aprobó Mónica.", enlace: "/sistemas/s1", deSistema: { sistema: "s1", pasos: ["1.7", "1.6"] } },
       { id: "s2-webs", caso: "Marco", titulo: "Webs para S2 (enlaces de Mónica)", porque: "Sitios oficiales de Cuba y China y fuentes del plan soviético, para contrastar.", enlace: "https://docs.google.com/document/d/1rJusLFr9SWpqaIyf-QDBsEpL2fRRnWCIy7Glp-BvCKs/edit" },
-      { id: "ve-1997", caso: "Venezuela 1997", titulo: "Currículo Básico Nacional 1997", porque: "Caso de la etapa democrática anterior al chavismo: punto de partida de la comparación.", enlace: drive("1WQ5z9lAKqofi_EOoPtp_535aiZFW6sJ6"), pendiente: "Falta copiarlo a la carpeta «Insumos para S2» para que la plataforma lo lea." },
+      { id: "ve-1997", caso: "Venezuela 1997", titulo: "Currículo Básico Nacional 1997", porque: "Caso de la etapa democrática anterior al chavismo: punto de partida de la comparación.", enlace: drive("1-niD_Ej9nQ9BLPpJSgHuyFXa3Hsx1nLe") },
       { id: "ve-2007-inicial", caso: "Venezuela chavista", titulo: "Currículo de Educación Inicial Bolivariana 2007", porque: "Currículo vigente, etapa inicial (lo mandó Claudia).", enlace: drive("1vKPTaVORsj9mA6VZ7GKd3Vi5m4-xU2DO") },
       { id: "ve-2007-primaria", caso: "Venezuela chavista", titulo: "Currículo de Educación Primaria Bolivariana 2007", porque: "Currículo vigente, etapa primaria (lo mandó Claudia).", enlace: "https://docs.google.com/document/d/1f4y-n769LmHRTaztsPkWTeYclLIqxB-DIw_MXbviohY/edit" },
-      { id: "ve-2007-secundaria", caso: "Venezuela chavista", titulo: "Currículo Bolivariano Nacional, secundaria 2007", porque: "Currículo vigente, etapa media.", enlace: drive("1L3CAW2bP226lS18mLQWiDh1KQ2r5FQEL"), pendiente: "Falta copiarlo a la carpeta «Insumos para S2» para que la plataforma lo lea." },
+      { id: "ve-2007-secundaria", caso: "Venezuela chavista", titulo: "Currículo Bolivariano Nacional, secundaria 2007", porque: "Currículo vigente, etapa media.", enlace: drive("1Wi5p-iy4EE29qM9p0mdgUpUqv4nmM-Oo") },
       { id: "cuba-primaria", caso: "Cuba", titulo: "Educación primaria de Cuba (folleto actualizado)", porque: "Régimen de referencia: adaptaciones curriculares de primaria.", enlace: drive("1MT_MfqOlQH0ml2x9fj6eY5xQeYgacZOG") },
       { id: "cuba-infancia", caso: "Cuba", titulo: "Programa de la Primera Infancia de Cuba", porque: "Régimen de referencia: etapa inicial.", enlace: drive("1usnXMQh4s1e-daGrd7ksPLJL-0RYa9LS") },
       { id: "cuba-pedagogicas", caso: "Cuba", titulo: "Escuelas pedagógicas de Cuba", porque: "Régimen de referencia: formación media y de docentes.", enlace: drive("1U8XvceOmuaWaW2vPeokh7M9Gx9eAGHYr") },
-      { id: "china-estandar", caso: "China", titulo: "Estándar curricular nacional de educación básica de China", porque: "Régimen de referencia: estándar oficial.", enlace: drive("1vFdgJ7dbU7siwA13PCpYMGkrCQSwqXhN") },
+      { id: "china-estandar", caso: "China", titulo: "Estándar curricular nacional de educación básica de China (original en chino)", porque: "Régimen de referencia: estándar oficial.", enlace: drive("1vFdgJ7dbU7siwA13PCpYMGkrCQSwqXhN"), soloConsulta: "Está en chino y su texto no se puede extraer; la IA usa la traducción del plan, que cubre el caso." },
       { id: "china-plan", caso: "China", titulo: "Plan y estándares curriculares de educación obligatoria de China (traducción)", porque: "Régimen de referencia: plan de educación obligatoria, traducido.", enlace: drive("1CF588kmeNJ68zw27W9G5oaa2HVpZa8cP") },
       { id: "rusia-sovietico", caso: "Rusia", titulo: "Análisis del plan de estudios unificado soviético", porque: "Régimen de referencia: el plan soviético.", enlace: drive("1cFRSbILzT0wMn13KMOHSsRgfn5u1nmkW") },
       { id: "rusia-stalin", caso: "Rusia", titulo: "Resumen del currículo escolar de la era stalinista", porque: "Régimen de referencia: la era stalinista.", enlace: drive("1FgtnAC5TfxG_Z-2TVICPzBDeQU6QAU-H") },
@@ -170,8 +175,8 @@ Fuente: «Sistema 1 · Corrida de procesos y pasos (v0.2)», 7 de diciembre de 2
       { id: "rusia-federales", caso: "Rusia", titulo: "Estándares educativos estatales federales de la Federación Rusa", porque: "Régimen de referencia: estándares federales vigentes.", enlace: drive("1kJzt3bHhRdWS9ldHmZrdTH5fn1GAq9-a") },
       { id: "alemania-educacion", caso: "Alemania nazi", titulo: "Education in Nazi Germany from 1933 to 1945", porque: "Régimen de referencia: estudio académico (no hay currículo oficial).", enlace: drive("12NNrwxT6pOlPgj5GkJjjlQ8j4aTNlD5S") },
       { id: "alemania-infancia", caso: "Alemania nazi", titulo: "Childhood in Nazi Germany", porque: "Régimen de referencia: estudio académico sobre la infancia.", enlace: drive("19jpp2AP_9qbXD07PXS1jxt5c1luHU3qQ") },
-      { id: "vtg-borrador", caso: "Perfil deseado de VTG", titulo: "Borrador 1 del Núcleo Curricular de Educación Nacional (VTG)", porque: "El perfil deseado: contra qué se mide la distancia de cada caso.", enlace: drive("1LJzOlKyyZ6ul1NW4b554Sw7PMO7OCjJy"), pendiente: "Falta copiarlo a la carpeta «Insumos para S2» para que la plataforma lo lea." },
-      { id: "vtg-papel", caso: "Perfil deseado de VTG", titulo: "Papel de trabajo sobre el primer avance del diseño curricular de VTG", porque: "El perfil deseado, con el avance del diseño.", enlace: drive("1YQmkVTY0GFlEr8SY6hmov6FfKXf254x2"), pendiente: "Falta copiarlo a la carpeta «Insumos para S2» para que la plataforma lo lea." },
+      { id: "vtg-borrador", caso: "Perfil deseado de VTG", titulo: "Borrador 1 del Núcleo Curricular de Educación Nacional (VTG)", porque: "El perfil deseado: contra qué se mide la distancia de cada caso.", enlace: drive("1-xYI9-vCnbWVVgdIRQNiuemBGwyklCsD") },
+      { id: "vtg-papel", caso: "Perfil deseado de VTG", titulo: "Papel de trabajo sobre el primer avance del diseño curricular de VTG", porque: "El perfil deseado, con el avance del diseño.", enlace: drive("1bgpl_tbhu_qbCN7_wJmySfiXid290XxW") },
       { id: "ref-identidad", caso: "Referencia 2025", titulo: "Identidad, propuesta de contenidos (consulta), septiembre 2025", porque: "No es un currículo (Claudia): solo para comparar, no se codifica como caso.", enlace: drive("17j2aoCOE7uT_Bfy8z_1t2Dhe8PmwQfXQ") },
       { id: "ref-lenguaje", caso: "Referencia 2025", titulo: "Prácticas del Lenguaje, propuesta de contenidos (consulta), septiembre 2025", porque: "No es un currículo (Claudia): solo para comparar, no se codifica como caso.", enlace: "https://docs.google.com/document/d/1M_g30xauY2eWPARg7uyUpt0MS5WfuRKEvXG4UC-f1mY/edit" },
     ],

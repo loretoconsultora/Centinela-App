@@ -7,7 +7,7 @@ import { PASOS_SISTEMA, REGLAS_SISTEMA } from "@/lib/sistemas-pasos";
 export const maxDuration = 300;
 
 const MODELO = process.env.SISTEMAS_MODEL || process.env.CENTINELA_MODEL || "claude-opus-5-5";
-const MAX_ENTRADA = 600_000; // caracteres de documentos por paso
+const MAX_ENTRADA = 1_800_000; // caracteres de documentos por paso (unos 500 mil tokens, dentro del contexto de 1 millón)
 
 interface Cuerpo {
   sistema: string;
@@ -33,7 +33,8 @@ export async function POST(request: NextRequest) {
   const def = PASOS_SISTEMA[cuerpo.sistema]?.find((p) => p.id === cuerpo.paso);
   if (!def) return NextResponse.json({ error: "Paso desconocido." }, { status: 400 });
   const sinDocs = def.docs === "ninguno";
-  if (!sinDocs && !cuerpo.insumos?.length) return NextResponse.json({ error: "Carga al menos un documento." }, { status: 409 });
+  const exigeDocs = !def.docs || def.docs === "todos" || def.docs === "fichas";
+  if (exigeDocs && !cuerpo.insumos?.length) return NextResponse.json({ error: "Carga al menos un documento." }, { status: 409 });
 
   let restante = MAX_ENTRADA;
   const docs = sinDocs
@@ -58,12 +59,16 @@ export async function POST(request: NextRequest) {
     .join("\n\n");
   // Los documentos van primero y se guardan en caché una hora: los pasos
   // siguientes de la misma corrida los leen a una fracción del costo.
-  const contenido: Anthropic.TextBlockParam[] = docs
+  // Solo conviene en los pasos que leen todos los documentos (se repiten en
+  // cada paso); escribir la caché cuesta el doble, así que no se usa cuando
+  // los documentos no se van a volver a leer (por caso o una sola lista).
+  const reusa = !def.docs || def.docs === "todos";
+  const contenido: Anthropic.TextBlockParam[] = docs && reusa && !cuerpo.caso
     ? [
         { type: "text", text: `# Documentos cargados\n${docs}`, cache_control: { type: "ephemeral", ttl: "1h" } },
         { type: "text", text: resto },
       ]
-    : [{ type: "text", text: resto }];
+    : [{ type: "text", text: docs ? `# Documentos cargados\n${docs}\n\n${resto}` : resto }];
 
   const client = new Anthropic({ apiKey });
   const cod = new TextEncoder();
