@@ -5,6 +5,7 @@ import { ESTADO_APP_LABEL } from "@/lib/apps";
 import type { SistemaDef } from "@/lib/sistemas";
 import { CONTENIDO, type Marca } from "@/lib/sistemas-contenido";
 import { CorrerSistema } from "@/app/sistemas/CorrerSistema";
+import { GuiaPasos } from "@/app/sistemas/GuiaPasos";
 
 const MARCA: Record<Marca, { simbolo: string; texto: string; color: string }> = {
   cerrado: { simbolo: "✔", texto: "Cerrado", color: "var(--verde)" },
@@ -36,37 +37,15 @@ export function SistemaVista({ sistema }: { sistema: SistemaDef }) {
           </div>
 
           {c && (
-            <>
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
+              <aside className="order-first lg:order-last lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+                <GuiaPasos sistemaId={sistema.id} procesos={c.procesos} />
+              </aside>
+              <div className="flex flex-col gap-6 min-w-0">
               <CorrerSistema sistemaId={sistema.id} />
 
               <Seccion titulo="Qué entrega">
                 <p className="text-sm text-foreground">{c.salida}</p>
-              </Seccion>
-
-              <Seccion titulo={`Procesos (${c.procesos.length})`}>
-                <div className="flex flex-col gap-2">
-                  {c.procesos.map((p) => (
-                    <details key={p.id} className="rounded-[10px] border border-border p-3">
-                      <summary className="cursor-pointer text-sm font-medium text-foreground">
-                        {p.id} · {p.nombre}
-                      </summary>
-                      <p className="mt-2 text-sm text-foreground-muted">{p.pregunta}</p>
-                      <p className="mt-1 text-sm text-foreground">Salida: {p.salida}</p>
-                      {p.pasos && (
-                        <ul className="mt-2 flex flex-col gap-1">
-                          {p.pasos.map((x) => (
-                            <li key={x.id} className="text-sm text-foreground">
-                              ★ {x.id} {x.nombre} <span className="text-foreground-muted">· {x.quien}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </details>
-                  ))}
-                </div>
-                {sistema.id === "s2" && (
-                  <p className="text-xs text-foreground-muted">★ = paso de la ruta mínima para la primera corrida.</p>
-                )}
               </Seccion>
 
               {c.casos && (
@@ -159,7 +138,8 @@ export function SistemaVista({ sistema }: { sistema: SistemaDef }) {
                   ✔ cerrado · ✋ falta aprobación humana · ❓ falta información · ○ pendiente
                 </p>
               </Seccion>
-            </>
+              </div>
+            </div>
           )}
         </>
       )}

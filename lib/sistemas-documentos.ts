@@ -110,3 +110,12 @@ Fuente: «Sistema 1 · Corrida de procesos y pasos (v0.2)», 7 de diciembre de 2
     },
   },
 };
+
+/** Qué paso de la corrida cierra cada proceso de la guía. «definido» = ya viene definido. */
+export const PROCESO_PASO: Record<string, Record<string, string>> = {
+  s1: { "1.1": "definido", "1.2": "1.2", "1.3": "1.4", "1.4": "1.4", "1.5": "1.5", "1.6": "1.6", "1.7": "1.7" },
+  s2: { "2.1": "2.1", "2.2": "2.2", "2.3": "2.3", "2.4": "2.4", "2.5": "2.5", "2.6": "2.6", "2.7": "2.6" },
+};
+
+export const claveCorrida = (sistemaId: string) => `vtg-sistema-${sistemaId}`;
+export const EVENTO_CORRIDA = "vtg-sistema-cambio";

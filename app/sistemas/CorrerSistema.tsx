@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Markdown } from "@/app/components/Markdown";
 import { PASOS_SISTEMA } from "@/lib/sistemas-pasos";
-import { BASE_SISTEMA } from "@/lib/sistemas-documentos";
+import { BASE_SISTEMA, EVENTO_CORRIDA, claveCorrida } from "@/lib/sistemas-documentos";
 
 interface Insumo {
   nombre: string;
@@ -44,7 +44,7 @@ const ahora = () =>
 export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
   const pasos = PASOS_SISTEMA[sistemaId] ?? [];
   const base = BASE_SISTEMA[sistemaId];
-  const clave = `vtg-sistema-${sistemaId}`;
+  const clave = claveCorrida(sistemaId);
   const [estado, setEstado] = useState<Estado>(() => {
     if (typeof window === "undefined") return VACIO;
     try {
@@ -70,6 +70,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
 
   useEffect(() => {
     localStorage.setItem(clave, JSON.stringify(estado));
+    window.dispatchEvent(new Event(EVENTO_CORRIDA));
   }, [clave, estado]);
 
   // Trae desde el Drive los documentos acordados que todavía no están cargados.
@@ -410,7 +411,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
       <div className="flex flex-col gap-3">
         <p className="text-sm font-medium text-foreground">2. Pasos</p>
         {base?.pasoDefinido && (
-          <div className="rounded-[10px] border border-border p-3 flex flex-col gap-2">
+          <div id={`paso-${base.pasoDefinido.id}`} className="scroll-mt-4 rounded-[10px] border border-border p-3 flex flex-col gap-2">
             <p className="text-sm font-medium text-foreground">
               ✔ {base.pasoDefinido.id} · {base.pasoDefinido.titulo}
               <span className="ml-2 text-xs font-normal text-foreground-muted">{base.pasoDefinido.estado}</span>
@@ -431,7 +432,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
           const anterior = i === 0 || !!estado.resultados[pasos[i - 1].id]?.aprobado;
           const fijo = base?.pasosFijos[p.id];
           return (
-            <div key={p.id} className="rounded-[10px] border border-border p-3 flex flex-col gap-2">
+            <div key={p.id} id={`paso-${p.id}`} className="scroll-mt-4 rounded-[10px] border border-border p-3 flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-medium text-foreground">
                   {r?.aprobado ? "✔" : r?.texto ? "✋" : "○"} {p.id} · {p.titulo}
