@@ -68,6 +68,16 @@ export async function cargarCompilado(admin: SupabaseClient): Promise<Compilado>
   return { secciones, faltan };
 }
 
+/**
+ * Deja solo las secciones elegidas, en el orden en que vienen los ids. Sin ids,
+ * devuelve todas en el orden de las dimensiones.
+ */
+export function elegirSecciones(secciones: SeccionCompilado[], ids: string[] | null): SeccionCompilado[] {
+  if (!ids || ids.length === 0) return secciones;
+  const porId = new Map(secciones.map((s) => [s.corrida_id, s]));
+  return ids.map((id) => porId.get(id)).filter((s): s is SeccionCompilado => !!s);
+}
+
 /** Un solo documento en markdown con todas las dimensiones, cada una con su firma. */
 export function compiladoAMarkdown(secciones: SeccionCompilado[]): string {
   // Los títulos de cada conclusión bajan un nivel para quedar dentro de su dimensión.

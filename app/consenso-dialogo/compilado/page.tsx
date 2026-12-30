@@ -13,20 +13,45 @@ const fechaCorta = (iso: string) =>
 function Contenido() {
   const [datos, setDatos] = useState<Compilado | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Orden elegido (ids de corrida) y las que entran al compilado.
+  const [orden, setOrden] = useState<string[]>([]);
+  const [fuera, setFuera] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     fetch("/api/consenso/compilado")
       .then(async (res) => {
         const d = await res.json();
         if (!res.ok) setError(d.error || "No se pudo cargar el compilado.");
-        else setDatos(d);
+        else {
+          setDatos(d);
+          setOrden((d as Compilado).secciones.map((x) => x.corrida_id));
+        }
       })
       .catch(() => setError("Error de conexión."));
   }, []);
 
   if (error) return <p className="text-sm text-rojo">{error}</p>;
   if (!datos) return <p className="text-sm text-foreground-muted">Cargando…</p>;
+  const porId = new Map(datos.secciones.map((s) => [s.corrida_id, s]));
+  const ordenadas = orden.map((id) => porId.get(id)).filter((s): s is NonNullable<typeof s> => !!s);
+  const elegidas = ordenadas.filter((s) => !fuera.has(s.corrida_id));
   const hay = datos.secciones.length > 0;
+  const mover = (i: number, d: -1 | 1) =>
+    setOrden((o) => {
+      const j = i + d;
+      if (j < 0 || j >= o.length) return o;
+      const n = [...o];
+      [n[i], n[j]] = [n[j], n[i]];
+      return n;
+    });
+  const alternar = (id: string) =>
+    setFuera((f) => {
+      const n = new Set(f);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const parametro = encodeURIComponent(elegidas.map((s) => s.corrida_id).join(","));
 
   return (
     <>
@@ -45,19 +70,46 @@ function Contenido() {
 
       <section className="card card-lg p-5 sm:p-6 flex flex-col gap-3">
         <h2 className="text-base font-semibold tracking-tight text-foreground">
-          {datos.secciones.length} dimensión{datos.secciones.length === 1 ? "" : "es"} incluida
-          {datos.secciones.length === 1 ? "" : "s"}
+          {elegidas.length} de {datos.secciones.length} dimensión{datos.secciones.length === 1 ? "" : "es"} en el compilado
         </h2>
         {hay ? (
           <ul className="flex flex-col gap-1.5">
-            {datos.secciones.map((s) => (
-              <li key={s.corrida_id} className="text-sm text-foreground">
-                <span className="text-verde">✔</span> {s.dimension} ·{" "}
+            {ordenadas.map((s, i) => (
+              <li key={s.corrida_id} className="flex flex-wrap items-center gap-2 text-sm text-foreground">
+                <input
+                  type="checkbox"
+                  checked={!fuera.has(s.corrida_id)}
+                  onChange={() => alternar(s.corrida_id)}
+                  aria-label={`Incluir ${s.dimension}`}
+                />
+                <span className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => mover(i, -1)}
+                    disabled={i === 0}
+                    className="rounded border border-border px-1.5 text-xs disabled:opacity-30"
+                    aria-label={`Subir ${s.dimension}`}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => mover(i, 1)}
+                    disabled={i === ordenadas.length - 1}
+                    className="rounded border border-border px-1.5 text-xs disabled:opacity-30"
+                    aria-label={`Bajar ${s.dimension}`}
+                  >
+                    ↓
+                  </button>
+                </span>
+                <span>
+                  {i + 1}. {s.dimension} ·{" "}
                 <Link href={`/consenso-dialogo/${s.corrida_id}`} className="underline underline-offset-2">
                   {s.titulo}
                 </Link>{" "}
                 <span className="text-foreground-muted">
                   · {s.responsable} · aprobada {fechaCorta(s.fecha)}
+                </span>
                 </span>
               </li>
             ))}
@@ -73,12 +125,17 @@ function Contenido() {
           </p>
         )}
         {hay && (
+          <p className="text-xs text-foreground-muted">
+            Marca las dimensiones que entran y acomódalas con las flechas. La descarga respeta ese orden.
+          </p>
+        )}
+        {elegidas.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             <span className="text-xs text-foreground-muted">Descargar compilado:</span>
             {(["docx", "pdf"] as const).map((f) => (
               <a
                 key={f}
-                href={`/api/consenso/compilado?formato=${f}`}
+                href={`/api/consenso/compilado?formato=${f}&corridas=${parametro}`}
                 className="rounded-[10px] border border-border px-3.5 py-2 text-sm font-medium text-foreground"
               >
                 {f === "docx" ? "Word (.docx)" : "PDF"}
@@ -88,7 +145,7 @@ function Contenido() {
         )}
       </section>
 
-      {datos.secciones.map((s) => (
+      {elegidas.map((s) => (
         <details key={s.corrida_id} className="card card-lg p-5 sm:p-6">
           <summary className="cursor-pointer text-base font-semibold tracking-tight text-foreground">{s.dimension}</summary>
           <div className="mt-3 overflow-x-auto">
