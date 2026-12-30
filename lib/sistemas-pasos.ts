@@ -1,0 +1,99 @@
+// Pasos que corren con IA en S1 y S2. Cada paso recibe los documentos cargados
+// y los resultados aprobados de los pasos anteriores. Lógica pura.
+
+export interface PasoSistema {
+  id: string;
+  titulo: string;
+  prompt: string;
+}
+
+export const REGLAS_SISTEMA = `Trabajas para el equipo núcleo de Venezuela, Tierra de Gracia (VTG), en el diseño de un currículo nacional. Responde en español, en markdown, con tablas cuando se pidan.
+Reglas fijas:
+- Usa solo los documentos cargados y los resultados de pasos anteriores. No inventes fuentes, datos, documentos ni citas.
+- Toda afirmación lleva su fuente (documento y página o sección). Si no hay sustento, escribe «sin sustento citado».
+- Si falta información para un caso o una variable, escríbelo como pendiente y sigue con lo demás; no frenes la corrida.
+- Aplica las mismas reglas a todos los casos, incluido VTG.
+- Las decisiones marcadas como «decisión de Any» van señaladas con «*».`;
+
+export const PASOS_SISTEMA: Record<string, PasoSistema[]> = {
+  s1: [
+    {
+      id: "1.2",
+      titulo: "Fichas de las fuentes",
+      prompt: `Haz la ficha técnica de cada fuente cargada. Fuentes válidas: SECEL y PISA (las más confiables) y ENCOVI 2025. El MPPE no se usa como fuente por falta de rigor; si aparece, márcalo como «solo contraste».
+Tabla: Fuente | Institución | Año | Qué mide | Cobertura (público, privado, nacional, estado) | Grados o edades | Páginas de la ficha | Confiabilidad (alta, media, baja) | Notas.`,
+    },
+    {
+      id: "1.4",
+      titulo: "Tabla maestra",
+      prompt: `Arma la tabla maestra de variables de lo logrado (L) e implementado (I) con los datos de las fuentes. Califica solo Lenguaje y Matemática; L6 (ciencias, sociales, inglés) se lista como «no se califica por falta de datos». Incluye las variables de migración y trabajo juvenil de ENCOVI 2025.
+Tabla: Código | Variable | Área | Grado o tramo | Valor | Unidad | Fuente y página | Año | Semáforo de confianza (verde, amarillo, rojo) | Nota.
+Lo que no sea curricular va en una tabla aparte «Almacén de viabilidad»: Hallazgo | Fuente | Por qué no es curricular.`,
+    },
+    {
+      id: "1.5",
+      titulo: "Comparación entre fuentes y períodos",
+      prompt: `Compara las fuentes entre sí y entre períodos para cada variable de la tabla maestra. Señala coincidencias, contradicciones y su posible explicación (por ejemplo, el MPPE solo mide escuelas públicas).
+Tabla: Variable | Fuente A | Fuente B | Coinciden (sí, no, parcial) | Diferencia | Explicación posible | Qué se concluye.`,
+    },
+    {
+      id: "1.6",
+      titulo: "Calificación por área y acción",
+      prompt: `Califica cada área (Lenguaje y Matemática) con la rúbrica de cuatro niveles medida contra estándares internacionales: Crítico, Débil, En desarrollo, Adecuado. Basta una fuente en dos cursos para sostener un nivel.
+Acción por nivel*: Crítico, nivelación. Débil, refuerzo. En desarrollo, consolidación (ajustar secuencia y tiempos y revisar en la siguiente medición). Adecuado, profundización (subir la exigencia hacia el estándar internacional). Marca la columna Acción con «*» porque es decisión de Any a partir de los comentarios del equipo.
+Tabla: Área | Nivel | Evidencia (fuente, grado, valor) | Acción* | Qué cambia en el currículo.
+Después, 8 preguntas detonadoras para el debate del Sistema 3, cada una ligada a un hallazgo.`,
+    },
+    {
+      id: "1.7",
+      titulo: "Resumen y cierre",
+      prompt: `Redacta el resumen de la situación educativa para el equipo: una página, en párrafos, con la fuente al lado de cada afirmación y una línea «Qué cambia en el currículo» por área. Luego la lista de verificación de la compuerta 2.
+Tabla: Criterio | Cumple (sí, no) | Qué falta | Responsable (Mónica aprueba; Yrabel verifica cifras; Claudia revisa I1 a I8).`,
+    },
+  ],
+  s2: [
+    {
+      id: "2.1",
+      titulo: "Marco y libro de códigos",
+      prompt: `Con el documento de variables del equipo, arma el libro de códigos. Respeta las familias y la dueña de cada variable: filosóficas (Yrabel y Zully), políticas y sociales (Mónica), pedagógicas (Claudia con Gaby), autonomía y emprendimiento (Yrabel, por confirmar), integración STEM (Gabriela). No fusiones variables sin marcarlo; une las repetidas y dilo.
+Escala*: Presencia 0 no aparece, 1 se menciona, 2 se desarrolla, 3 es eje central. Orientación (solo variables de dos polos) 1 polo A pleno a 5 polo B pleno, 3 mixto; nombra los polos en neutro con las palabras del equipo. Marca explícito o implícito (currículo oculto).
+Tabla: ID | Familia | Variable | Dueña | Definición operativa | Polo A | Polo B | Evidencia válida | Ejemplo.`,
+    },
+    {
+      id: "2.2",
+      titulo: "Fichas de los documentos",
+      prompt: `Haz la ficha de cada documento cargado. Casos: Venezuela 1997, Venezuela chavista (2007), Cuba, China, Rusia, Alemania nazi y el perfil deseado de VTG. México e Italia no tienen documentos: lístalos como pendientes fuera del alcance por ahora*. Lo que no aparezca se marca «no consta».
+Tabla: Documento | Caso | País | Año | Etapa (inicial, primaria, media) | Oficial o estudio académico | Original o traducción | Páginas relevantes.
+Después, el mapa de cobertura: Caso × Familia de variables, con «sí», «parcial» o «sin documento».`,
+    },
+    {
+      id: "2.3",
+      titulo: "Codificación con evidencia",
+      prompt: `Codifica cada caso con el libro de códigos. Unidad de análisis*: unidad curricular (objetivo, contenido o principio por etapa y área) en los currículos oficiales; por documento en los estudios académicos. Cada caso abre con un párrafo de introducción sobre sus principios y fines educativos.
+Tabla: Caso | Variable | Cita textual | Página | Presencia (0-3) | Orientación (1-5 o n/a) | Explícito o implícito | Confianza. Sin evidencia: «sin evidencia», no la infieras.`,
+    },
+    {
+      id: "2.4",
+      titulo: "Comparación",
+      prompt: `Compara los casos variable por variable con la codificación aprobada.
+1) Perfil: Variable | Venezuela 1997 | Venezuela chavista | Cuba | China | Rusia | Alemania nazi | VTG | Brecha con VTG.
+2) Elementos en común entre el currículo chavista y los regímenes de referencia, con cita por caso.
+3) Elementos diferenciadores de VTG.
+4) Límite de cada afirmación: Afirmación | Cobertura | Traducción | Año y etapa | Semáforo.`,
+    },
+    {
+      id: "2.5",
+      titulo: "Escenarios y sensibilidad",
+      prompt: `Alcance de la simulación*: A (perfiles y sensibilidad) y B (escenarios con juicio de expertos). No hagas modelo predictivo.
+1) Influencia: Variable | Influye en | Influencia 0-3 | Dependencia 0-3 | Razón (propuesta para que califiquen Mónica y Claudia).
+2) Escenarios: seguir un régimen de referencia, seguir el modelo chavista, seguir el perfil VTG. Escenario | Supuestos | Variables que cambian | Efecto esperado | Lo que no puede afirmar.
+3) Sensibilidad: mueve una variable clave a la vez. Variable | De → a | Cambio en el perfil | Distancia a cada modelo. No es una predicción.`,
+    },
+    {
+      id: "2.6",
+      titulo: "Justificación del currículo nuevo",
+      prompt: `Propósito de S2*: justificar por qué hace falta un currículo nuevo y aportar insumos para el alcance, los propósitos, los fines y los principios. No definas el modelo pedagógico (eso es del Sistema 5).
+Redacta el documento de justificación en párrafos, con la fuente al lado de cada afirmación. Después: lista de elementos diferenciadores y lista de elementos similares (Elemento | Frente a qué caso | Evidencia). Cierra con la compuerta 2: Criterio | Cumple | Falla | Dónde, y la lista de pendientes (incluye México e Italia).`,
+    },
+  ],
+};

@@ -4,6 +4,7 @@ import { PlataformaShell } from "@/app/components/PlataformaShell";
 import { ESTADO_APP_LABEL } from "@/lib/apps";
 import type { SistemaDef } from "@/lib/sistemas";
 import { CONTENIDO, type Marca } from "@/lib/sistemas-contenido";
+import { CorrerSistema } from "@/app/sistemas/CorrerSistema";
 
 const MARCA: Record<Marca, { simbolo: string; texto: string; color: string }> = {
   cerrado: { simbolo: "✔", texto: "Cerrado", color: "var(--verde)" },
@@ -36,6 +37,8 @@ export function SistemaVista({ sistema }: { sistema: SistemaDef }) {
 
           {c && (
             <>
+              <CorrerSistema sistemaId={sistema.id} />
+
               <Seccion titulo="Qué entrega">
                 <p className="text-sm text-foreground">{c.salida}</p>
               </Seccion>
