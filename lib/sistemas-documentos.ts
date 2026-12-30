@@ -67,7 +67,7 @@ export const BASE_SISTEMA: Record<string, BaseSistema> = {
       titulo: "Propósito y variables",
       pregunta: "¿Qué medimos y con qué criterio?",
       salida: "Variables aprobadas (compuerta 1)",
-      estado: "Definido el 5 de diciembre de 2026 · falta la aprobación de Mónica en la compuerta 1",
+      estado: "Definido el 5 de diciembre de 2026 · compuerta 1 cerrada*",
       texto: `### Propósito
 El diagnóstico es informativo y de decisión. Criterio central (Mónica): el estado de adquisición de los aprendizajes básicos.
 
@@ -99,8 +99,12 @@ El diagnóstico es informativo y de decisión. Criterio central (Mónica): el es
 
 Variables de migración y trabajo juvenil: se incluyen con ENCOVI 2025, por definir (Loreto y Mónica).
 
-### Compuerta 1
-Bloquea el flujo hasta que una persona la confirme. Falta: Claudia revisa I1 a I8, Mónica consulta con Emiliana si hay variables macro, y Mónica, como dueña del S1, aprueba la matriz. Mientras tanto, lo que sigue es provisional.
+### Compuerta 1: cerrada
+- Claudia revisó las variables I1 a I8.*
+- No hay variables macro de Emiliana: la matriz queda como está.*
+- Mónica es la única dueña del S1 y aprueba cada salida, paso por paso, con el botón Aprobar.*
+
+\* Decisión de Any, a partir de los comentarios del equipo.
 
 Fuente: «Sistema 1 · Corrida de procesos y pasos (v0.2)», 7 de diciembre de 2026.`,
     },

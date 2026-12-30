@@ -50,7 +50,7 @@ Después, 8 preguntas detonadoras para el debate del Sistema 3, cada una ligada 
       id: "1.7",
       titulo: "Resumen y cierre",
       prompt: `Redacta el resumen de la situación educativa para el equipo: una página, en párrafos, con la fuente al lado de cada afirmación y una línea «Qué cambia en el currículo» por área. Luego la lista de verificación de la compuerta 2.
-Tabla: Criterio | Cumple (sí, no) | Qué falta | Responsable (Mónica aprueba; Yrabel verifica cifras; Claudia revisa I1 a I8).`,
+Tabla: Criterio | Cumple (sí, no) | Qué falta | Responsable (Mónica aprueba cada salida; Yrabel verifica cifras). La compuerta 1 ya está cerrada*: Claudia revisó I1 a I8 y no hay variables macro de Emiliana; no la listes como pendiente.`,
     },
   ],
   s2: [
