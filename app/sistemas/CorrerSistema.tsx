@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Markdown } from "@/app/components/Markdown";
 import { PASOS_SISTEMA } from "@/lib/sistemas-pasos";
-import { BASE_SISTEMA, EVENTO_CORRIDA, claveCorrida } from "@/lib/sistemas-documentos";
+import { BASE_SISTEMA, EVENTO_CORRIDA, casosCodificables, claveCorrida } from "@/lib/sistemas-documentos";
 import { RevisionesPaso, TusRevisiones, RevisorasConfig, type Revision } from "@/app/sistemas/Revisiones";
 import { AlmacenCorrida } from "@/app/sistemas/AlmacenCorrida";
 
@@ -222,7 +222,7 @@ export function CorrerSistema({
   const cargarBase = async (soloId?: string) => {
     if (!base) return;
     const faltan = base.documentos.filter(
-      (d) => (!soloId || d.id === soloId) && !estado.insumos.some((i) => i.acordado === d.id),
+      (d) => !d.pendiente && (!soloId || d.id === soloId) && !estado.insumos.some((i) => i.acordado === d.id),
     );
     for (const d of faltan) {
       setCargandoBase((c) => ({ ...c, [d.id]: true }));
@@ -307,8 +307,62 @@ export function CorrerSistema({
     }
   };
 
+  const nombreInsumo = (d: Insumo) =>
+    [
+      d.nombre,
+      d.fecha && `nuevo insumo del ${d.fecha}`,
+      d.responsable && `responsable ${d.responsable}`,
+      d.porque && `se incluye porque: ${d.porque}`,
+      d.comentarios && `comentarios: ${d.comentarios}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+  // Qué documentos lee cada paso (para gastar menos): todos, ninguno, solo el
+  // inicio de cada uno (fichas) o una lista de documentos acordados.
+  const insumosDelPaso = (id: string, caso?: string) => {
+    const def = pasos.find((p) => p.id === id);
+    const docs = def?.docs ?? "todos";
+    if (docs === "ninguno") return [];
+    const casoDe = (i: Insumo) => base?.documentos.find((d) => d.id === i.acordado)?.caso;
+    let lista = estado.insumos;
+    if (Array.isArray(docs)) lista = lista.filter((i) => !i.acordado || docs.includes(i.acordado));
+    if (caso) {
+      // Un caso se codifica solo si tiene documentos propios; los nuevos insumos se suman.
+      if (!lista.some((i) => i.acordado && casoDe(i) === caso)) return [];
+      lista = lista.filter((i) => !i.acordado || casoDe(i) === caso);
+    }
+    return lista.map((d) => ({
+      nombre: [casoDe(d) && `caso ${casoDe(d)}`, nombreInsumo(d)].filter(Boolean).join(" · "),
+      texto: docs === "fichas" ? d.texto.slice(0, 15000) : d.texto,
+    }));
+  };
+
+  const pedir = async (cuerpo: Record<string, unknown>, alAvanzar: (texto: string) => void) => {
+    const res = await fetch("/api/sistemas/correr", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpo),
+    });
+    if (!res.ok || !res.body) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.error || "No se pudo correr el paso.");
+    }
+    const lector = res.body.getReader();
+    const dec = new TextDecoder();
+    let acumulado = "";
+    for (;;) {
+      const { done, value } = await lector.read();
+      if (done) break;
+      acumulado += dec.decode(value, { stream: true });
+      alAvanzar(acumulado);
+    }
+    return acumulado;
+  };
+
   const correr = async (id: string) => {
     const i = pasos.findIndex((p) => p.id === id);
+    const def = pasos[i];
     const previos = pasos
       .slice(0, i)
       .filter((p) => estado.resultados[p.id]?.aprobado)
@@ -316,49 +370,40 @@ export function CorrerSistema({
     if (base?.pasoDefinido) {
       previos.unshift({ id: base.pasoDefinido.id, titulo: base.pasoDefinido.titulo, texto: base.pasoDefinido.texto });
     }
+    if (!def?.porCaso && def?.docs !== "ninguno" && !insumosDelPaso(id).length) {
+      const faltan = Array.isArray(def?.docs)
+        ? (base?.documentos ?? []).filter((d) => (def.docs as string[]).includes(d.id)).map((d) => `«${d.titulo}»`).join(", ")
+        : "los documentos acordados";
+      setError(`Este paso necesita ${faltan}, que todavía no está cargado.`);
+      return;
+    }
     setCorriendo(id);
     setError(null);
-    setEstado((e) => ({ ...e, resultados: { ...e.resultados, [id]: { texto: "", aprobado: false } } }));
+    const mostrar = (texto: string) =>
+      setEstado((e) => ({ ...e, resultados: { ...e.resultados, [id]: { texto, aprobado: false } } }));
+    mostrar("");
     try {
-      const res = await fetch("/api/sistemas/correr", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sistema: sistemaId,
-          paso: id,
-          insumos: estado.insumos.map((d) => ({
-            nombre: [
-              d.nombre,
-              d.fecha && `nuevo insumo del ${d.fecha}`,
-              d.responsable && `responsable ${d.responsable}`,
-              d.porque && `se incluye porque: ${d.porque}`,
-              d.comentarios && `comentarios: ${d.comentarios}`,
-            ]
-              .filter(Boolean)
-              .join(" · "),
-            texto: d.texto,
-          })),
-          previos,
-          notas: base?.pasosFijos[id] ? "" : estado.notas,
-        }),
-      });
-      if (!res.ok || !res.body) {
-        const d = await res.json().catch(() => ({}));
-        throw new Error(d.error || "No se pudo correr el paso.");
-      }
-      const lector = res.body.getReader();
-      const dec = new TextDecoder();
-      let acumulado = "";
-      for (;;) {
-        const { done, value } = await lector.read();
-        if (done) break;
-        acumulado += dec.decode(value, { stream: true });
-        const texto = acumulado;
-        setEstado((e) => ({ ...e, resultados: { ...e.resultados, [id]: { texto, aprobado: false } } }));
+      const comun = { sistema: sistemaId, paso: id, previos, notas: base?.pasosFijos[id] ? "" : estado.notas };
+      let final = "";
+      if (def?.porCaso && base) {
+        // Un caso a la vez, cada uno solo con sus documentos: cabe completo y cuesta menos.
+        for (const caso of casosCodificables(base)) {
+          const insumos = insumosDelPaso(id, caso);
+          const previo = final ? `${final}\n\n` : "";
+          if (!insumos.length) {
+            final = `${previo}## Caso: ${caso}\n\nSin documentos cargados de este caso: no se codifica.`;
+            mostrar(final);
+            continue;
+          }
+          const texto = await pedir({ ...comun, insumos, caso }, (t) => mostrar(`${previo}## Caso: ${caso}\n\n${t}`));
+          final = `${previo}## Caso: ${caso}\n\n${texto}`;
+          if (texto.includes("[ERROR]")) break;
+        }
+      } else {
+        final = await pedir({ ...comun, insumos: insumosDelPaso(id) }, mostrar);
       }
       const fechaCorrida = ahora();
-      const final = acumulado;
-      const titulo = pasos.find((p) => p.id === id)?.titulo ?? id;
+      const titulo = def?.titulo ?? id;
       setEstado((e) => ({
         ...e,
         resultados: { ...e.resultados, [id]: { texto: final, aprobado: false, fecha: fechaCorrida } },
@@ -370,6 +415,7 @@ export function CorrerSistema({
       setCorriendo(null);
     }
   };
+
 
   // Para pasos aprobados antes de que la corrida viviera en la base de datos:
   // abre sus revisiones y pasa sus hallazgos al Almacén (no duplica nada).
@@ -497,7 +543,7 @@ export function CorrerSistema({
                 role="tab"
                 aria-selected={pantalla === n}
                 disabled={bloqueada}
-                title={bloqueada ? "Se habilita al correr el paso 1.7" : undefined}
+                title={bloqueada ? `Se habilita al correr el paso ${ultimo?.id}` : undefined}
                 onClick={() => irA(n)}
                 className={`rounded-full border px-3 py-1 text-xs font-medium disabled:opacity-40 ${
                   pantalla === n ? "border-foreground bg-foreground text-background" : "border-border text-foreground"
@@ -515,7 +561,7 @@ export function CorrerSistema({
           {nombre && <h1 className="text-2xl font-semibold tracking-tight text-foreground">{nombre}</h1>}
           {descripcion && <p className="text-sm text-foreground max-w-3xl">{descripcion}</p>}
           <div>
-            <p className="text-sm font-medium text-foreground">Alcance del diagnóstico</p>
+            <p className="text-sm font-medium text-foreground">Alcance del {base.palabra}</p>
             <ul className="mt-1 list-disc pl-5 text-sm text-foreground-muted">
               {base.alcance.map((a) => (
                 <li key={a}>{a}</li>
@@ -545,11 +591,16 @@ export function CorrerSistema({
                 return (
                   <li key={d.id} className="rounded-[10px] border border-border p-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <a href={d.enlace} target="_blank" rel="noreferrer" className="font-medium text-foreground underline">
-                        {d.titulo}
-                      </a>
-                      <span className={cargado ? "text-xs text-verde" : fallidos[d.id] ? "text-xs text-rojo" : "text-xs text-foreground-muted"}>
-                        {cargado
+                      <span>
+                        {d.caso && <span className="mr-2 text-xs text-foreground-muted">{d.caso}</span>}
+                        <a href={d.enlace} target="_blank" rel="noreferrer" className="font-medium text-foreground underline">
+                          {d.titulo}
+                        </a>
+                      </span>
+                      <span className={cargado ? "text-xs text-verde" : fallidos[d.id] || d.pendiente ? "text-xs text-rojo" : "text-xs text-foreground-muted"}>
+                        {d.pendiente && !cargado
+                          ? "Falta el permiso del Drive"
+                          : cargado
                           ? `Cargado · ${cargado.texto.length.toLocaleString("es-MX")} caracteres`
                           : cargandoBase[d.id]
                             ? "Leyendo desde el Drive…"
@@ -559,6 +610,7 @@ export function CorrerSistema({
                       </span>
                     </div>
                     <p className="mt-1 text-foreground-muted">{d.porque}</p>
+                    {d.pendiente && !cargado && <p className="mt-1 text-xs text-rojo">{d.pendiente}</p>}
                     {!cargado && fallidos[d.id] && (
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <p className="text-xs text-rojo">{fallidos[d.id]}</p>
@@ -578,7 +630,7 @@ export function CorrerSistema({
       {ver(2) && (
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium text-foreground">
-          {base ? `Nuevos insumos de diagnóstico (${estado.insumos.filter((i) => !i.acordado).length})` : `1. Documentos (${estado.insumos.length})`}
+          {base ? `Nuevos insumos de ${base.palabra} (${estado.insumos.filter((i) => !i.acordado).length})` : `1. Documentos (${estado.insumos.length})`}
         </p>
         <ul className="flex flex-col gap-1">
           {estado.insumos.map((d, i) => d.acordado ? null : (
@@ -831,7 +883,7 @@ export function CorrerSistema({
             type="button"
             className={primario}
             disabled={!resultadoListo}
-            title={resultadoListo ? undefined : "Se habilita al correr el paso 1.7"}
+            title={resultadoListo ? undefined : `Se habilita al correr el paso ${ultimo?.id}`}
             onClick={() => irA(4)}
           >
             Ver resultado
@@ -847,23 +899,17 @@ export function CorrerSistema({
           {!resultadoListo ? (
             <p className="text-sm text-foreground-muted">Se habilita al correr el paso {ultimo?.id}.</p>
           ) : (
-            [...pasos].reverse().filter((p) => ["1.7", "1.6", "1.4", "1.3"].includes(p.id) && estado.resultados[p.id]?.texto).map((p) => (
-              <details key={p.id} open={p.id === ultimo?.id} className="rounded-[10px] border border-border p-3">
+            base.resultado.filter((r) => estado.resultados[r.paso]?.texto).map((r) => (
+              <details key={r.paso} open={r.paso === ultimo?.id} className="rounded-[10px] border border-border p-3">
                 <summary className="cursor-pointer text-sm font-medium text-foreground">
-                  {p.id === "1.7"
-                    ? "Resumen de la situación y compuerta 2"
-                    : p.id === "1.6"
-                      ? "Nota por área, acción y preguntas detonadoras para el Sistema 3"
-                      : p.id === "1.4"
-                        ? "Tabla maestra"
-                        : "Lo que se filtró: qué entra al diagnóstico y qué pasa al almacén"}
+                  {r.titulo}
                   <span className="ml-2 text-xs font-normal text-foreground-muted">
-                    paso {p.id}
-                    {estado.resultados[p.id]?.aprobado ? " · aprobado" : " · falta aprobar"}
+                    paso {r.paso}
+                    {estado.resultados[r.paso]?.aprobado ? " · aprobado" : " · falta aprobar"}
                   </span>
                 </summary>
                 <div className="mt-2 overflow-x-auto">
-                  <Markdown texto={estado.resultados[p.id].texto} />
+                  <Markdown texto={estado.resultados[r.paso].texto} />
                 </div>
               </details>
             ))
@@ -889,7 +935,7 @@ export function CorrerSistema({
       {modal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => !subiendo && setModal(false)}>
           <div className="card card-lg w-full max-w-lg bg-background p-5 flex flex-col gap-3" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-base font-semibold text-foreground">Nuevo insumo de diagnóstico</h3>
+            <h3 className="text-base font-semibold text-foreground">Nuevo insumo de {base?.palabra ?? "diagnóstico"}</h3>
             <input
               value={tituloNuevo}
               onChange={(e) => setTituloNuevo(e.target.value)}

@@ -15,6 +15,8 @@ interface Cuerpo {
   insumos: { nombre: string; texto: string }[];
   previos: { id: string; titulo: string; texto: string }[];
   notas?: string;
+  /** En los pasos que se corren por caso, el caso de esta llamada. */
+  caso?: string;
 }
 
 // Corre un paso de S1 o S2 y devuelve el texto en streaming.
@@ -30,27 +32,38 @@ export async function POST(request: NextRequest) {
   const cuerpo = (await request.json()) as Cuerpo;
   const def = PASOS_SISTEMA[cuerpo.sistema]?.find((p) => p.id === cuerpo.paso);
   if (!def) return NextResponse.json({ error: "Paso desconocido." }, { status: 400 });
-  if (!cuerpo.insumos?.length) return NextResponse.json({ error: "Carga al menos un documento." }, { status: 409 });
+  const sinDocs = def.docs === "ninguno";
+  if (!sinDocs && !cuerpo.insumos?.length) return NextResponse.json({ error: "Carga al menos un documento." }, { status: 409 });
 
   let restante = MAX_ENTRADA;
-  const docs = cuerpo.insumos
-    .map((d) => {
-      const t = d.texto.slice(0, Math.max(0, restante));
-      restante -= t.length;
-      return `<documento nombre="${d.nombre.replace(/"/g, "'")}">\n${t}\n</documento>`;
-    })
-    .join("\n\n");
+  const docs = sinDocs
+    ? ""
+    : (cuerpo.insumos ?? [])
+        .map((d) => {
+          const t = d.texto.slice(0, Math.max(0, restante));
+          restante -= t.length;
+          return `<documento nombre="${d.nombre.replace(/"/g, "'")}">\n${t}\n</documento>`;
+        })
+        .join("\n\n");
   const previos = (cuerpo.previos ?? [])
     .map((p) => `<resultado_paso id="${p.id}" titulo="${p.titulo}">\n${p.texto}\n</resultado_paso>`)
     .join("\n\n");
-  const mensaje = [
-    `# Documentos cargados\n${docs}`,
+  const resto = [
     previos ? `# Resultados aprobados de pasos anteriores\n${previos}` : "",
     cuerpo.notas?.trim() ? `# Notas de la persona responsable\n${cuerpo.notas.trim()}` : "",
     `# Paso ${def.id} · ${def.titulo}\n${def.prompt}`,
+    cuerpo.caso ? `# Caso de esta corrida\n${cuerpo.caso}. Trabaja solo este caso, con los documentos de arriba.` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
+  // Los documentos van primero y se guardan en caché una hora: los pasos
+  // siguientes de la misma corrida los leen a una fracción del costo.
+  const contenido: Anthropic.TextBlockParam[] = docs
+    ? [
+        { type: "text", text: `# Documentos cargados\n${docs}`, cache_control: { type: "ephemeral", ttl: "1h" } },
+        { type: "text", text: resto },
+      ]
+    : [{ type: "text", text: resto }];
 
   const client = new Anthropic({ apiKey });
   const cod = new TextEncoder();
@@ -61,7 +74,7 @@ export async function POST(request: NextRequest) {
           model: MODELO,
           max_tokens: 24000,
           system: REGLAS_SISTEMA,
-          messages: [{ role: "user", content: mensaje }],
+          messages: [{ role: "user", content: contenido }],
         });
         stream.on("text", (t) => controller.enqueue(cod.encode(t)));
         await stream.finalMessage();

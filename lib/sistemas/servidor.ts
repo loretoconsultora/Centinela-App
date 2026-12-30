@@ -16,26 +16,35 @@ export const MODELO = process.env.SISTEMAS_MODEL || process.env.CENTINELA_MODEL 
  */
 export const PASO_ALMACEN: Record<string, string> = { s1: "1.7", s2: "2.6" };
 
-/** Saca de un resultado solo su sección «Almacén de viabilidad» (para gastar menos). */
+/**
+ * Saca de un resultado solo sus secciones «Almacén de viabilidad» (para gastar
+ * menos). Un paso corrido por caso trae una por caso: se juntan todas.
+ */
 export function seccionAlmacen(texto: string): string {
   const lineas = texto.split("\n");
-  let i = -1;
-  lineas.forEach((l, j) => {
-    if (/^\s*(#{1,6}|\*\*)/.test(l) && /almac[eé]n de viabilidad/i.test(l)) i = j;
-  });
-  if (i < 0) return "";
-  const nivel = (lineas[i].match(/^\s*(#+)/)?.[1].length) ?? 6;
-  let fin = lineas.length;
-  for (let j = i + 1; j < lineas.length; j++) {
-    const m = lineas[j].match(/^\s*(#+)\s/);
-    if (m && m[1].length <= nivel) {
-      fin = j;
-      break;
+  const secciones: string[] = [];
+  for (let i = 0; i < lineas.length; i++) {
+    if (!(/^\s*(#{1,6}|\*\*)/.test(lineas[i]) && /almac[eé]n de viabilidad/i.test(lineas[i]))) continue;
+    const nivel = lineas[i].match(/^\s*(#+)/)?.[1].length ?? 6;
+    let fin = lineas.length;
+    for (let j = i + 1; j < lineas.length; j++) {
+      const m = lineas[j].match(/^\s*(#+)\s/);
+      if (m && m[1].length <= nivel) {
+        fin = j;
+        break;
+      }
     }
+    const sec = lineas.slice(i, fin).join("\n").trim();
+    // Sin filas de tabla (solo «Sin hallazgos nuevos»): no hay nada que compilar.
+    const filas = sec.split("\n").filter((l) => /^\s*\|/.test(l) && !/^\s*\|[\s|:-]+\|\s*$/.test(l));
+    if (filas.length > 1) {
+      // El caso al que pertenece, si el paso se corrió por caso.
+      const caso = [...lineas.slice(0, i)].reverse().find((l) => /^##\s+Caso:/.test(l));
+      secciones.push(caso ? `${caso.replace(/^##\s+/, "")}\n${sec}` : sec);
+    }
+    i = fin - 1;
   }
-  const sec = lineas.slice(i, fin).join("\n").trim();
-  // Sin filas de tabla (solo «Sin hallazgos nuevos»): no hay nada que compilar.
-  return sec.split("\n").filter((l) => /^\s*\|/.test(l) && !/^\s*\|[\s|:-]+\|\s*$/.test(l)).length > 1 ? sec : "";
+  return secciones.join("\n\n");
 }
 
 export const esAdmin = (s: SesionOk) => s.perfil.roles.includes("administradora");

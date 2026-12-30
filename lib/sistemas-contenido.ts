@@ -130,6 +130,8 @@ export const CONTENIDO: Record<string, ContenidoSistema> = {
       { id: "D6", tema: "Currículo oculto", decision: "Lenguaje, valores, ejemplos y actividades con cita; mismas reglas para todos los casos." },
       { id: "D7", tema: "Fuentes", decision: "Documentos oficiales; estudios académicos serios si no hay oficiales." },
       { id: "D9", tema: "Roles", decision: "Dueña: Mónica. Apoyo pedagógico: Claudia. Método y herramienta: Loreto." },
+      { id: "D10", tema: "Aprobación y revisión", decision: "Mónica aprueba cada salida con el botón Aprobar, como en S1. Claudia y Yrabel revisan en el flujo los pasos que les tocan; la compuerta 1 se cierra al aprobar el paso 2.1.", deAny: true },
+      { id: "D11", tema: "Gasto de IA", decision: "La codificación se corre caso por caso, cada uno con sus documentos; la comparación, los escenarios y la justificación trabajan sobre la codificación aprobada, sin volver a leer los documentos.", deAny: true },
     ],
     casos: [
       { caso: "Venezuela 1997", documentos: "Currículo Básico Nacional 1997 (.docx)", enlace: "https://drive.google.com/file/d/1WQ5z9lAKqofi_EOoPtp_535aiZFW6sJ6/view", estado: "cerrado", nota: "Básica" },
@@ -159,8 +161,6 @@ export const CONTENIDO: Record<string, ContenidoSistema> = {
       { texto: "Currículos de México e Italia", quien: "Sin responsable por ahora", marca: "pendiente" },
       { texto: "Currículo de inicial 2005: ya se cuenta con el recurso, pero es muy pesado para leerse y consultarse. Queda fuera del análisis por ahora, hasta que se comprima el archivo. S2 funciona bien sin él", quien: "Loreto", marca: "pendiente" },
       { texto: "Confirmar la dueña de las variables de autonomía y emprendimiento", quien: "Mónica", marca: "info" },
-      { texto: "Aprobar la compuerta 1 (marco y libro de códigos)", quien: "Mónica", marca: "aprobacion" },
-      { texto: "Correr el sistema en la plataforma con IA", quien: "Loreto, tras la clave nueva de la API", marca: "pendiente" },
     ],
   },
 };

@@ -5,6 +5,14 @@ export interface PasoSistema {
   id: string;
   titulo: string;
   prompt: string;
+  /**
+   * Qué documentos lee el paso (para gastar menos): «todos» (por defecto),
+   * «ninguno» (trabaja solo con los pasos aprobados), «fichas» (el inicio de
+   * cada documento) o una lista de ids de documentos acordados.
+   */
+  docs?: "todos" | "ninguno" | "fichas" | string[];
+  /** Se corre una vez por caso, cada una solo con los documentos de ese caso. */
+  porCaso?: boolean;
 }
 
 export const REGLAS_SISTEMA = `Trabajas para el equipo núcleo de Venezuela, Tierra de Gracia (VTG), en el diseño de un currículo nacional. Responde en español, en markdown, con tablas cuando se pidan.
@@ -65,6 +73,7 @@ Tabla: Criterio | Cumple (sí, no) | Qué falta | Responsable (Mónica aprueba c
     {
       id: "2.1",
       titulo: "Marco y libro de códigos",
+      docs: ["s2-variables"],
       prompt: `Con el documento de variables del equipo, arma el libro de códigos. Respeta las familias y la dueña de cada variable: filosóficas (Yrabel y Zully), políticas y sociales (Mónica), pedagógicas (Claudia con Gaby), autonomía y emprendimiento (Yrabel, por confirmar), integración STEM (Gabriela). No fusiones variables sin marcarlo; une las repetidas y dilo.
 Escala*: Presencia 0 no aparece, 1 se menciona, 2 se desarrolla, 3 es eje central. Orientación (solo variables de dos polos) 1 polo A pleno a 5 polo B pleno, 3 mixto; nombra los polos en neutro con las palabras del equipo. Marca explícito o implícito (currículo oculto).
 Tabla: ID | Familia | Variable | Dueña | Definición operativa | Polo A | Polo B | Evidencia válida | Ejemplo.`,
@@ -72,19 +81,22 @@ Tabla: ID | Familia | Variable | Dueña | Definición operativa | Polo A | Polo 
     {
       id: "2.2",
       titulo: "Fichas de los documentos",
-      prompt: `Haz la ficha de cada documento cargado. Casos: Venezuela 1997, Venezuela chavista (2007), Cuba, China, Rusia, Alemania nazi y el perfil deseado de VTG. México e Italia no tienen documentos: lístalos como pendientes fuera del alcance por ahora*. Lo que no aparezca se marca «no consta».
+      docs: "fichas",
+      prompt: `Haz la ficha de cada documento cargado. Casos: Venezuela 1997, Venezuela chavista (2007), Cuba, China, Rusia, Alemania nazi y el perfil deseado de VTG. México e Italia no tienen documentos: lístalos como pendientes fuera del alcance por ahora*. Las propuestas de septiembre de 2025 se fichan como referencia, no como caso. Ves el inicio de cada documento (portada, índice y primeras páginas): lo que no aparezca se marca «no consta».
 Tabla: Documento | Caso | País | Año | Etapa (inicial, primaria, media) | Oficial o estudio académico | Original o traducción | Páginas relevantes.
-Después, el mapa de cobertura: Caso × Familia de variables, con «sí», «parcial» o «sin documento».`,
+Después, el mapa de cobertura: Caso × Familia de variables, con «sí», «parcial», «sin documento» o «por confirmar en 2.3» si el inicio del documento no alcanza para saberlo.`,
     },
     {
       id: "2.3",
       titulo: "Codificación con evidencia",
-      prompt: `Codifica cada caso con el libro de códigos. Unidad de análisis*: unidad curricular (objetivo, contenido o principio por etapa y área) en los currículos oficiales; por documento en los estudios académicos. Cada caso abre con un párrafo de introducción sobre sus principios y fines educativos.
-Tabla: Caso | Variable | Cita textual | Página | Presencia (0-3) | Orientación (1-5 o n/a) | Explícito o implícito | Confianza. Sin evidencia: «sin evidencia», no la infieras.`,
+      porCaso: true,
+      prompt: `Codifica el caso indicado con el libro de códigos aprobado (paso 2.1), solo con los documentos de ese caso. Unidad de análisis*: unidad curricular (objetivo, contenido o principio por etapa y área) en los currículos oficiales; por documento en los estudios académicos. Abre con un párrafo de introducción sobre los principios y fines educativos del caso.
+Una fila por cada variable del libro de códigos, sin saltarte ninguna. Tabla: ID | Variable | Cita textual breve (hasta 40 palabras) | Página | Presencia (0-3) | Orientación (1-5 o n/a) | Explícito o implícito | Confianza. Sin evidencia: «sin evidencia», no la infieras.`,
     },
     {
       id: "2.4",
       titulo: "Comparación",
+      docs: "ninguno",
       prompt: `Compara los casos variable por variable con la codificación aprobada.
 1) Perfil: Variable | Venezuela 1997 | Venezuela chavista | Cuba | China | Rusia | Alemania nazi | VTG | Brecha con VTG.
 2) Elementos en común entre el currículo chavista y los regímenes de referencia, con cita por caso.
@@ -94,6 +106,7 @@ Tabla: Caso | Variable | Cita textual | Página | Presencia (0-3) | Orientación
     {
       id: "2.5",
       titulo: "Escenarios y sensibilidad",
+      docs: "ninguno",
       prompt: `Alcance de la simulación*: A (perfiles y sensibilidad) y B (escenarios con juicio de expertos). No hagas modelo predictivo.
 1) Influencia: Variable | Influye en | Influencia 0-3 | Dependencia 0-3 | Razón (propuesta para que califiquen Mónica y Claudia).
 2) Escenarios: seguir un régimen de referencia, seguir el modelo chavista, seguir el perfil VTG. Escenario | Supuestos | Variables que cambian | Efecto esperado | Lo que no puede afirmar.
@@ -102,6 +115,7 @@ Tabla: Caso | Variable | Cita textual | Página | Presencia (0-3) | Orientación
     {
       id: "2.6",
       titulo: "Justificación del currículo nuevo",
+      docs: "ninguno",
       prompt: `Propósito de S2*: justificar por qué hace falta un currículo nuevo y aportar insumos para el alcance, los propósitos, los fines y los principios. No definas el modelo pedagógico (eso es del Sistema 5).
 Redacta el documento de justificación en párrafos, con la fuente al lado de cada afirmación. Después: lista de elementos diferenciadores y lista de elementos similares (Elemento | Frente a qué caso | Evidencia). Cierra con la compuerta 2: Criterio | Cumple | Falla | Dónde, y la lista de pendientes (incluye México e Italia).`,
     },
