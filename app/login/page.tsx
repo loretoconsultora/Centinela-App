@@ -24,7 +24,12 @@ function LoginForm() {
         password,
       });
       if (errorLogin) {
-        setError("Correo o contraseña incorrectos.");
+        const credenciales = /invalid login credentials/i.test(errorLogin.message);
+        setError(
+          credenciales
+            ? "Correo o contraseña incorrectos."
+            : `No se pudo iniciar sesión: ${errorLogin.message}`,
+        );
         return;
       }
       const from = params.get("from");
