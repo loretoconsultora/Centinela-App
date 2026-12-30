@@ -161,7 +161,7 @@ export const CONTENIDO: Record<string, ContenidoSistema> = {
     ],
     pendientes: [
       { texto: "Currículos de México e Italia", quien: "Sin responsable por ahora", marca: "pendiente" },
-      { texto: "Currículo de inicial 2005", quien: "Claudia", marca: "info" },
+      { texto: "Currículo de inicial 2005: ya se cuenta con el recurso, pero es muy pesado para leerse y consultarse. Queda fuera del análisis por ahora, hasta que se comprima el archivo. S2 funciona bien sin él", quien: "Loreto", marca: "pendiente" },
       { texto: "Confirmar la dueña de las variables de autonomía y emprendimiento", quien: "Mónica", marca: "info" },
       { texto: "Aprobar la compuerta 1 (marco y libro de códigos)", quien: "Mónica", marca: "aprobacion" },
       { texto: "Correr el sistema en la plataforma con IA", quien: "Loreto, tras la clave nueva de la API", marca: "pendiente" },
