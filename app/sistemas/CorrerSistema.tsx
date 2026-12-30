@@ -13,6 +13,7 @@ interface Insumo {
   fecha?: string;
   responsable?: string;
   porque?: string;
+  comentarios?: string;
 }
 interface Resultado {
   texto: string;
@@ -32,6 +33,8 @@ interface Estado {
   notas: string;
   /** Cada vez que se corrió un paso, con su resultado, en orden. */
   historial?: Registro[];
+  /** Pantalla abierta (1 a 4) en los sistemas con documentos acordados. */
+  pantalla?: number;
 }
 
 const VACIO: Estado = { insumos: [], resultados: {}, notas: "", historial: [] };
@@ -41,7 +44,19 @@ const ahora = () =>
 
 // Corre S1 o S2 de punta a punta: documentos, pasos con IA en orden, aprobación
 // humana de cada paso y descarga del resultado. El avance se guarda en este navegador.
-export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
+export function CorrerSistema({
+  sistemaId,
+  nombre,
+  descripcion,
+  salida,
+  detalle,
+}: {
+  sistemaId: string;
+  nombre?: string;
+  descripcion?: string;
+  salida?: string;
+  detalle?: React.ReactNode;
+}) {
   const pasos = PASOS_SISTEMA[sistemaId] ?? [];
   const base = BASE_SISTEMA[sistemaId];
   const clave = claveCorrida(sistemaId);
@@ -62,6 +77,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
   const [modal, setModal] = useState(false);
   const [tituloNuevo, setTituloNuevo] = useState("");
   const [porqueNuevo, setPorqueNuevo] = useState("");
+  const [comentariosNuevo, setComentariosNuevo] = useState("");
   const [archivoNuevo, setArchivoNuevo] = useState<File | null>(null);
   const [fecha, setFecha] = useState("");
   const [responsable, setResponsable] = useState("");
@@ -112,6 +128,19 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Desde la guía lateral, «Ir al paso» abre la pantalla de la corrida.
+  useEffect(() => {
+    if (!base) return;
+    const alCambiar = () => {
+      const h = window.location.hash;
+      if (!h.startsWith("#paso-")) return;
+      setEstado((e) => ({ ...e, pantalla: 3 }));
+      setTimeout(() => document.getElementById(h.slice(1))?.scrollIntoView({ behavior: "smooth" }), 50);
+    };
+    window.addEventListener("hashchange", alCambiar);
+    return () => window.removeEventListener("hashchange", alCambiar);
+  }, [base]);
+
   const agregar = async (form: FormData): Promise<boolean> => {
     setSubiendo(true);
     setError(null);
@@ -124,6 +153,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
             fecha: fecha || undefined,
             responsable: responsable.trim() || undefined,
             porque: porqueNuevo.trim() || undefined,
+            comentarios: comentariosNuevo.trim() || undefined,
           }
         : {};
       const nombre = base && tituloNuevo.trim() ? tituloNuevo.trim() : d.nombre;
@@ -133,6 +163,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
         setResponsable("");
         setTituloNuevo("");
         setPorqueNuevo("");
+        setComentariosNuevo("");
         setArchivoNuevo(null);
         setLink("");
         setModal(false);
@@ -172,6 +203,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
               d.fecha && `nuevo insumo del ${d.fecha}`,
               d.responsable && `responsable ${d.responsable}`,
               d.porque && `se incluye porque: ${d.porque}`,
+              d.comentarios && `comentarios: ${d.comentarios}`,
             ]
               .filter(Boolean)
               .join(" · "),
@@ -252,15 +284,52 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
     if (confirm("¿Borrar los documentos y resultados de esta corrida en este navegador?")) setEstado(VACIO);
   };
 
+  const pantalla = base ? (estado.pantalla ?? 1) : 0;
+  const ver = (n: number) => !base || pantalla === n;
+  const ultimo = pasos[pasos.length - 1];
+  const resultadoListo = !!(ultimo && estado.resultados[ultimo.id]?.texto);
+  const irA = (n: number) => {
+    setEstado((e) => ({ ...e, pantalla: n }));
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const PANTALLAS = ["Inicio", "Documentos", "Corrida de pasos", "Resultado"];
+
   const boton = "rounded-[10px] border border-border px-3.5 py-2 text-sm font-medium text-foreground disabled:opacity-40";
   const primario = "rounded-[10px] bg-foreground px-3.5 py-2 text-sm font-medium text-background disabled:opacity-40";
 
   return (
     <section className="card card-lg p-5 sm:p-6 flex flex-col gap-4">
-      <h2 className="text-base font-semibold tracking-tight text-foreground">Correr el sistema</h2>
+      {!base && <h2 className="text-base font-semibold tracking-tight text-foreground">Correr el sistema</h2>}
 
       {base && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Pantallas">
+          {PANTALLAS.map((t, i) => {
+            const n = i + 1;
+            const bloqueada = n === 4 && !resultadoListo;
+            return (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={pantalla === n}
+                disabled={bloqueada}
+                title={bloqueada ? "Se habilita al correr el paso 1.7" : undefined}
+                onClick={() => irA(n)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium disabled:opacity-40 ${
+                  pantalla === n ? "border-foreground bg-foreground text-background" : "border-border text-foreground"
+                }`}
+              >
+                {n}. {t}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {base && pantalla === 1 && (
+        <div className="flex flex-col gap-4">
+          {nombre && <h1 className="text-2xl font-semibold tracking-tight text-foreground">{nombre}</h1>}
+          {descripcion && <p className="text-sm text-foreground max-w-3xl">{descripcion}</p>}
           <div>
             <p className="text-sm font-medium text-foreground">Alcance del diagnóstico</p>
             <ul className="mt-1 list-disc pl-5 text-sm text-foreground-muted">
@@ -269,6 +338,20 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
               ))}
             </ul>
           </div>
+          <button type="button" className={primario + " self-start"} onClick={() => irA(2)}>
+            Iniciar
+          </button>
+          {detalle && (
+            <details className="border-t border-border pt-3">
+              <summary className="cursor-pointer text-sm text-foreground-muted">Decisiones, casos y lo que falta</summary>
+              <div className="mt-3 flex flex-col gap-4">{detalle}</div>
+            </details>
+          )}
+        </div>
+      )}
+
+      {base && pantalla === 2 && (
+        <div className="flex flex-col gap-3">
           <div>
             <p className="text-sm font-medium text-foreground">1. Documentos acordados</p>
             <p className="text-xs text-foreground-muted">Se traen solos desde el Drive de VTG. No hay que adjuntarlos.</p>
@@ -308,6 +391,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
         </div>
       )}
 
+      {ver(2) && (
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium text-foreground">
           {base ? `Nuevos insumos de diagnóstico (${estado.insumos.filter((i) => !i.acordado).length})` : `1. Documentos (${estado.insumos.length})`}
@@ -322,6 +406,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
                   {d.responsable && `· ${d.responsable} `}· {d.texto.length.toLocaleString("es-MX")} caracteres
                 </span>
                 {d.porque && <span className="block text-xs text-foreground-muted">{d.porque}</span>}
+                {d.comentarios && <span className="block text-xs text-foreground-muted">Comentarios: {d.comentarios}</span>}
               </span>
               <button
                 type="button"
@@ -400,16 +485,41 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
         </>
         )}
 
-        <textarea
-          value={estado.notas}
-          onChange={(e) => setEstado((s) => ({ ...s, notas: e.target.value }))}
-          placeholder={base ? "Comentarios o decisiones para esta corrida (opcional). No cambian el paso de fichas." : "Notas o decisiones para esta corrida (opcional)"}
-          className="min-h-[50px] rounded-[10px] border border-border p-3 text-sm"
-        />
+        {!base && (
+          <textarea
+            value={estado.notas}
+            onChange={(e) => setEstado((s) => ({ ...s, notas: e.target.value }))}
+            placeholder="Notas o decisiones para esta corrida (opcional)"
+            className="min-h-[50px] rounded-[10px] border border-border p-3 text-sm"
+          />
+        )}
+        {base && (
+          <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+            <button type="button" className={boton} onClick={() => irA(1)}>
+              Anterior
+            </button>
+            <button type="button" className={primario} onClick={() => irA(3)}>
+              Continuar a la corrida
+            </button>
+          </div>
+        )}
       </div>
+      )}
 
+      {ver(3) && (
       <div className="flex flex-col gap-3">
-        <p className="text-sm font-medium text-foreground">2. Pasos</p>
+        <p className="text-sm font-medium text-foreground">{base ? "Corrida de pasos" : "2. Pasos"}</p>
+        {base && (
+          <details>
+            <summary className="cursor-pointer text-xs text-foreground-muted">Comentarios o decisiones para esta corrida (opcional)</summary>
+            <textarea
+              value={estado.notas}
+              onChange={(e) => setEstado((s) => ({ ...s, notas: e.target.value }))}
+              placeholder="No cambian el paso de fichas."
+              className="mt-2 w-full min-h-[50px] rounded-[10px] border border-border p-3 text-sm"
+            />
+          </details>
+        )}
         {base?.pasoDefinido && (
           <div id={`paso-${base.pasoDefinido.id}`} className="scroll-mt-4 rounded-[10px] border border-border p-3 flex flex-col gap-2">
             <p className="text-sm font-medium text-foreground">
@@ -470,10 +580,13 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
           );
         })}
       </div>
+      )}
 
-      {(estado.historial ?? []).length > 0 && (
-        <div className="flex flex-col gap-2 border-t border-border pt-3">
-          <p className="text-sm font-medium text-foreground">3. Historial de la corrida</p>
+      {ver(3) && (estado.historial ?? []).length > 0 && (
+        <details className="flex flex-col gap-2 border-t border-border pt-3">
+          <summary className="cursor-pointer text-sm font-medium text-foreground">
+            {base ? "Ver pasos ya realizados (historial)" : "3. Historial de la corrida"}
+          </summary>
           <p className="text-xs text-foreground-muted">Cada paso que se corrió, en orden, con el resultado que dio.</p>
           {(estado.historial ?? []).map((h, k) => (
             <details key={k} className="rounded-[10px] border border-border p-3">
@@ -485,11 +598,61 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
               </div>
             </details>
           ))}
+        </details>
+      )}
+
+      {base && pantalla === 3 && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={boton} onClick={() => irA(2)}>
+            Anterior
+          </button>
+          <button
+            type="button"
+            className={primario}
+            disabled={!resultadoListo}
+            title={resultadoListo ? undefined : "Se habilita al correr el paso 1.7"}
+            onClick={() => irA(4)}
+          >
+            Ver resultado
+          </button>
+        </div>
+      )}
+
+      {base && pantalla === 4 && (
+        <div className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">Resultado {nombre ? nombre.split("·")[0].trim() : ""}</h2>
+          {salida && <p className="text-sm text-foreground-muted">{salida}</p>}
+          {!resultadoListo ? (
+            <p className="text-sm text-foreground-muted">Se habilita al correr el paso {ultimo?.id}.</p>
+          ) : (
+            [...pasos].reverse().filter((p) => ["1.7", "1.6", "1.4"].includes(p.id) && estado.resultados[p.id]?.texto).map((p) => (
+              <details key={p.id} open={p.id === ultimo?.id} className="rounded-[10px] border border-border p-3">
+                <summary className="cursor-pointer text-sm font-medium text-foreground">
+                  {p.id === "1.7"
+                    ? "Resumen de la situación y compuerta 2"
+                    : p.id === "1.6"
+                      ? "Nota por área, acción y preguntas detonadoras para el Sistema 3"
+                      : "Tabla maestra y hallazgos para el almacén de viabilidad"}
+                  <span className="ml-2 text-xs font-normal text-foreground-muted">
+                    paso {p.id}
+                    {estado.resultados[p.id]?.aprobado ? " · aprobado" : " · falta aprobar"}
+                  </span>
+                </summary>
+                <div className="mt-2 overflow-x-auto">
+                  <Markdown texto={estado.resultados[p.id].texto} />
+                </div>
+              </details>
+            ))
+          )}
+          <button type="button" className={boton + " self-start"} onClick={() => irA(3)}>
+            Volver a la corrida
+          </button>
         </div>
       )}
 
       {error && <p className="text-sm text-rojo">{error}</p>}
 
+      {(!base || pantalla >= 3) && (
       <div className="flex flex-wrap gap-2 border-t border-border pt-3">
         <button type="button" className={boton} onClick={descargar} disabled={!Object.keys(estado.resultados).length}>
           Descargar resultado (.md)
@@ -498,6 +661,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
           Nueva corrida
         </button>
       </div>
+      )}
       {modal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => !subiendo && setModal(false)}>
           <div className="card card-lg w-full max-w-lg bg-background p-5 flex flex-col gap-3" onClick={(e) => e.stopPropagation()}>
@@ -527,6 +691,12 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
               value={porqueNuevo}
               onChange={(e) => setPorqueNuevo(e.target.value)}
               placeholder="Por qué se incluye"
+              className="min-h-[60px] rounded-[10px] border border-border p-3 text-sm"
+            />
+            <textarea
+              value={comentariosNuevo}
+              onChange={(e) => setComentariosNuevo(e.target.value)}
+              placeholder="Comentarios sobre este insumo (opcional)"
               className="min-h-[60px] rounded-[10px] border border-border p-3 text-sm"
             />
             <label className={boton + " cursor-pointer self-start"}>
