@@ -14,6 +14,8 @@ export interface BaseSistema {
   documentos: DocumentoAcordado[];
   /** Pasos que se corren una sola vez y quedan fijos, con la fecha de su corrida. */
   pasosFijos: Record<string, string>;
+  /** Paso ya definido por el equipo: no se corre con IA, se muestra y se pasa a los demás pasos. */
+  pasoDefinido?: { id: string; titulo: string; pregunta: string; salida: string; estado: string; texto: string };
 }
 
 const drive = (id: string) => `https://drive.google.com/file/d/${id}/view`;
@@ -60,5 +62,47 @@ export const BASE_SISTEMA: Record<string, BaseSistema> = {
       },
     ],
     pasosFijos: { "1.2": "diciembre de 2026" },
+    pasoDefinido: {
+      id: "1.1",
+      titulo: "Propósito y variables",
+      pregunta: "¿Qué medimos y con qué criterio?",
+      salida: "Variables aprobadas (compuerta 1)",
+      estado: "Definido el 5 de diciembre de 2026 · falta la aprobación de Mónica en la compuerta 1",
+      texto: `### Propósito
+El diagnóstico es informativo y de decisión. Criterio central (Mónica): el estado de adquisición de los aprendizajes básicos.
+
+| Decisión que informa | Qué responde |
+|---|---|
+| A. Aprendizajes (criterio central) | ¿Cuál es el estado de adquisición de los aprendizajes básicos? |
+| B. Problemas del currículo actual | ¿Cuáles se priorizan? |
+| C. Requisitos de implementación | ¿Cuáles pasan al almacén de viabilidad? |
+| D. Línea base | ¿Desde dónde se miden las mejoras? |
+
+### Variables por nivel
+| ID | Variable | Definición operativa | Escala | Fuente | Decisión |
+|---|---|---|---|---|---|
+| P1 | Currículo prescrito de matemática y lengua | Contenidos y énfasis que declaran los programas oficiales vigentes | Cualitativa | Tabla de contenidos de VTG (última versión) | B |
+| I1 | Asistencia regular | % de estudiantes que asiste de forma irregular a clases | % | ENCOVI 2025 | B, C |
+| I2 | Trayectoria escolar | % de niños sin rezago escolar, por sexo, en 7 a 11 y 12 a 17 años | % | ENCOVI 2025 | B, D |
+| I3 | Alimentación escolar (PAE) | % de beneficiarios del PAE que lo reciben todos los días | % | ENCOVI 2025 | C |
+| I4 | Cobertura de 3 a 24 años | % de la población de 3 a 24 años escolarizada | % | ENCOVI 2025 | D |
+| I5 | Cobertura por edad | % escolarizado por grupo de edad (6 a 11, 12 a 17) | % | ENCOVI 2025 | D |
+| I6 | Sector de la matrícula | Distribución de la matrícula entre pública y privada | % | ENCOVI 2025 | C |
+| I7 | Percepción de la calidad | % de acuerdo con «La calidad de la enseñanza es alta» | % | ENCOVI 2025 | B |
+| I8 | Condición docente | Personal calificado y dominio de contenidos | Cualitativa | Informe SECEL | C |
+| L1 | Matemáticas | Promedio, % de aprobados, nivel de desempeño | /20, %, niveles I a IV | Informe PISA-SECEL, Informe SECEL | A, B, D |
+| L2 | Lectura y escritura | Lectura, escritura y comprensión lectora | /20, %, niveles I a IV | Informe PISA-SECEL, Informe SECEL | A, B, D |
+| L3 | Brecha público y privado | Diferencia de desempeño entre colegios públicos y privados | Puntos /20 y % | Informe PISA-SECEL, Informe SECEL | A |
+| L4 | Referencia histórica 2001 | UNESCO 2001 contra el porcentaje esperado, por nivel (solo contexto) | % por nivel | Informe PISA-SECEL | Contexto |
+| L5 | Referencia regional | Miranda en PISA 2009+ | Puntos y niveles | Informe PISA-SECEL | Contexto |
+| L6 | Ciencias y otras áreas | Ciencias, sociales, inglés y otras áreas | Sin dato | Sin dato | A, no se califica por ahora |
+
+Variables de migración y trabajo juvenil: se incluyen con ENCOVI 2025, por definir (Loreto y Mónica).
+
+### Compuerta 1
+Bloquea el flujo hasta que una persona la confirme. Falta: Claudia revisa I1 a I8, Mónica consulta con Emiliana si hay variables macro, y Mónica, como dueña del S1, aprueba la matriz. Mientras tanto, lo que sigue es provisional.
+
+Fuente: «Sistema 1 · Corrida de procesos y pasos (v0.2)», 7 de diciembre de 2026.`,
+    },
   },
 };

@@ -152,6 +152,9 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
       .slice(0, i)
       .filter((p) => estado.resultados[p.id]?.aprobado)
       .map((p) => ({ id: p.id, titulo: p.titulo, texto: estado.resultados[p.id].texto }));
+    if (base?.pasoDefinido) {
+      previos.unshift({ id: base.pasoDefinido.id, titulo: base.pasoDefinido.titulo, texto: base.pasoDefinido.texto });
+    }
     setCorriendo(id);
     setError(null);
     setEstado((e) => ({ ...e, resultados: { ...e.resultados, [id]: { texto: "", aprobado: false } } }));
@@ -219,7 +222,8 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
     });
 
   const descargar = () => {
-    const md = pasos
+    const definido = base?.pasoDefinido ? `# ${base.pasoDefinido.id} · ${base.pasoDefinido.titulo}\n\n${base.pasoDefinido.texto}\n\n` : "";
+    const md = definido + pasos
       .filter((p) => estado.resultados[p.id]?.texto)
       .map((p) => `# ${p.id} · ${p.titulo}${estado.resultados[p.id].aprobado ? "" : " (sin aprobar)"}\n\n${estado.resultados[p.id].texto}`)
       .join("\n\n");
@@ -404,7 +408,24 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
       </div>
 
       <div className="flex flex-col gap-3">
-        <p className="text-sm font-medium text-foreground">{base ? "2. Pasos" : "2. Pasos"}</p>
+        <p className="text-sm font-medium text-foreground">2. Pasos</p>
+        {base?.pasoDefinido && (
+          <div className="rounded-[10px] border border-border p-3 flex flex-col gap-2">
+            <p className="text-sm font-medium text-foreground">
+              ✔ {base.pasoDefinido.id} · {base.pasoDefinido.titulo}
+              <span className="ml-2 text-xs font-normal text-foreground-muted">{base.pasoDefinido.estado}</span>
+            </p>
+            <p className="text-xs text-foreground-muted">
+              {base.pasoDefinido.pregunta} Salida: {base.pasoDefinido.salida}. Ya está definido: no se corre, y los demás pasos lo usan.
+            </p>
+            <details>
+              <summary className="cursor-pointer text-xs text-foreground-muted">Ver propósito y variables</summary>
+              <div className="mt-2 overflow-x-auto">
+                <Markdown texto={base.pasoDefinido.texto} />
+              </div>
+            </details>
+          </div>
+        )}
         {pasos.map((p, i) => {
           const r = estado.resultados[p.id];
           const anterior = i === 0 || !!estado.resultados[pasos[i - 1].id]?.aprobado;
