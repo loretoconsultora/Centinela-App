@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { avisar, esAdmin, sesionSistemas, UUID_RE } from "@/lib/sistemas/servidor";
 
@@ -6,6 +7,7 @@ export async function GET(request: NextRequest) {
   const ctx = await sesionSistemas();
   if ("error" in ctx) return ctx.error;
   const sistema = request.nextUrl.searchParams.get("sistema") ?? "";
+  if (sistema === "s1") await moverRevisionAlmacen(ctx.admin);
   const { data, error } = await ctx.admin.from("sistemas_revisoras").select("*").eq("sistema", sistema).order("paso").order("orden");
   if (error) return NextResponse.json({ revisoras: [], personas: [], sinTabla: true });
   const { data: perfiles } = await ctx.admin.from("profiles").select("id, nombre, email, roles").eq("activo", true).order("nombre");
@@ -51,4 +53,36 @@ export async function PATCH(request: NextRequest) {
     }
   }
   return NextResponse.json({ ok: true });
+}
+
+// El almacén de S1 ahora se arma en el paso 1.3 y se compila en el 1.7: la
+// revisión de Claudia pasa de 1.4 a esos dos pasos (una sola vez).
+async function moverRevisionAlmacen(admin: SupabaseClient) {
+  const { data: vieja } = await admin
+    .from("sistemas_revisoras")
+    .select("id, perfil_id")
+    .eq("sistema", "s1")
+    .eq("paso", "1.4")
+    .eq("nombre", "Claudia")
+    .maybeSingle();
+  if (!vieja) return;
+  await admin
+    .from("sistemas_revisoras")
+    .update({
+      paso: "1.3",
+      orden: 1,
+      alcance: "Revisar lo que se filtró como no curricular y dar destino, responsable y fecha a los hallazgos del almacén de viabilidad (paso 1.3.4).",
+    })
+    .eq("id", vieja.id);
+  await admin.from("sistemas_revisoras").upsert(
+    {
+      sistema: "s1",
+      paso: "1.7",
+      perfil_id: vieja.perfil_id,
+      nombre: "Claudia",
+      orden: 1,
+      alcance: "Revisar el almacén de viabilidad ya compilado de toda la corrida: categorías, destino, responsable y fecha (paso 1.7.3).",
+    },
+    { onConflict: "sistema,paso,nombre", ignoreDuplicates: true },
+  );
 }

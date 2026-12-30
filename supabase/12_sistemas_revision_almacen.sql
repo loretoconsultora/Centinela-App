@@ -57,8 +57,10 @@ alter table public.sistemas_revisoras enable row level security;
 insert into public.sistemas_revisoras (sistema, paso, perfil_id, nombre, alcance, orden) values
   ('s1', '1.4', (select id from public.profiles where activo and (nombre ilike '%yrabel%' or nombre ilike '%irabel%') limit 1),
    'Yrabel', 'Verificar las 7 cifras señaladas y las cifras de la tabla maestra contra el documento original (paso 1.4.4).', 1),
-  ('s1', '1.4', (select id from public.profiles where activo and nombre ilike '%claudia%' limit 1),
-   'Claudia', 'Dar destino, responsable y fecha a los hallazgos del almacén de viabilidad (pasos 1.3.4 y 1.7.3).', 2),
+  ('s1', '1.3', (select id from public.profiles where activo and nombre ilike '%claudia%' limit 1),
+   'Claudia', 'Revisar lo que se filtró como no curricular y dar destino, responsable y fecha a los hallazgos del almacén de viabilidad (paso 1.3.4).', 1),
+  ('s1', '1.7', (select id from public.profiles where activo and nombre ilike '%claudia%' limit 1),
+   'Claudia', 'Revisar el almacén de viabilidad ya compilado de toda la corrida: categorías, destino, responsable y fecha (paso 1.7.3).', 1),
   ('s1', '1.6', (select id from public.profiles where activo and nombre ilike '%claudia%' limit 1),
    'Claudia', 'Calificar cada área de forma independiente (doble calificación, paso 1.6.2).', 1),
   ('s1', '1.6', (select id from public.profiles where activo and (nombre ilike '%yrabel%' or nombre ilike '%irabel%') limit 1),
