@@ -15,6 +15,12 @@ const nextConfig: NextConfig = {
       "./node_modules/@napi-rs/canvas/**",
       "./node_modules/@napi-rs/canvas-linux-x64-gnu/**",
     ],
+    "/api/sistemas/extraer": [
+      "./node_modules/pdfjs-dist/legacy/build/**",
+      "./node_modules/pdf-parse/dist/**",
+      "./node_modules/@napi-rs/canvas/**",
+      "./node_modules/@napi-rs/canvas-linux-x64-gnu/**",
+    ],
   },
   cacheComponents: true,
   partialPrefetching: true,

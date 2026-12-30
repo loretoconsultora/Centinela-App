@@ -66,7 +66,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
         const form = new FormData();
         form.append("link", d.enlace);
         const res = await fetch("/api/sistemas/extraer", { method: "POST", body: form });
-        const j = await res.json();
+        const j = await res.json().catch(() => ({ error: `El servidor no respondió (código ${res.status}).` }));
         if (!res.ok) throw new Error(j.error || "No se pudo leer desde el Drive.");
         setEstado((e) =>
           e.insumos.some((i) => i.acordado === d.id)
@@ -98,7 +98,7 @@ export function CorrerSistema({ sistemaId }: { sistemaId: string }) {
     setError(null);
     try {
       const res = await fetch("/api/sistemas/extraer", { method: "POST", body: form });
-      const d = await res.json();
+      const d = await res.json().catch(() => ({ error: `El servidor no respondió (código ${res.status}).` }));
       if (!res.ok) throw new Error(d.error || "No se pudo leer el documento.");
       const extra = base ? { fecha: fecha || undefined, responsable: responsable.trim() || undefined } : {};
       setEstado((e) => ({ ...e, insumos: [...e.insumos, { nombre: d.nombre, texto: d.texto, ...extra }] }));
