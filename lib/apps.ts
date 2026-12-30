@@ -2,7 +2,7 @@
 // agregar una entrada aquí y su carpeta de rutas en app/. Los ids son los que
 // se guardan en public.profiles.apps (no se renombran una vez en uso).
 
-export type AppId = "centinela" | "consenso_dialogo" | "sistemas";
+export type AppId = "centinela" | "consenso_dialogo" | "sistemas" | "almacen";
 export type EstadoApp = "activa" | "por_correr" | "en_desarrollo";
 
 export interface AppDef {
@@ -36,6 +36,14 @@ export const APPS: AppDef[] = [
     nombre: "Sistemas",
     descripcion: "Los sistemas de VTG que ya están corriendo o en desarrollo.",
     ruta: "/sistemas",
+    estado: "activa",
+  },
+  {
+    id: "almacen",
+    nombre: "Almacén de Viabilidad",
+    descripcion:
+      "Los hallazgos no curriculares de cada corrida (S1, S2 y Metodología Transversal), por tema, con responsable y estado.",
+    ruta: "/almacen",
     estado: "activa",
   },
 ];

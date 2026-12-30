@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Markdown } from "@/app/components/Markdown";
 import { PASOS_SISTEMA } from "@/lib/sistemas-pasos";
 import { BASE_SISTEMA, EVENTO_CORRIDA, claveCorrida } from "@/lib/sistemas-documentos";
+import { RevisionesPaso, TusRevisiones, RevisorasConfig, type Revision } from "@/app/sistemas/Revisiones";
+import { AlmacenCorrida } from "@/app/sistemas/AlmacenCorrida";
 
 interface Insumo {
   nombre: string;
@@ -19,6 +21,8 @@ interface Resultado {
   texto: string;
   aprobado: boolean;
   fecha?: string;
+  /** Versión del paso (v2, v3… tras las revisiones). */
+  version?: number;
 }
 interface Registro {
   paso: string;
@@ -38,6 +42,20 @@ interface Estado {
 }
 
 const VACIO: Estado = { insumos: [], resultados: {}, notas: "", historial: [] };
+
+/** JSON con las llaves ordenadas: la base de datos reordena las llaves del jsonb. */
+function estable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(estable).join(",")}]`;
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o)
+      .filter((k) => o[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${estable(o[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(v ?? null);
+}
 
 const ahora = () =>
   new Date().toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
@@ -84,10 +102,121 @@ export function CorrerSistema({
   const [fallidos, setFallidos] = useState<Record<string, string>>({});
   const [cargandoBase, setCargandoBase] = useState<Record<string, boolean>>({});
 
+  // Corrida compartida en la base de datos: la ve todo el equipo. Si el SQL 12
+  // todavía no se corrió, la corrida sigue guardándose solo en este navegador.
+  const [servidor, setServidor] = useState<"cargando" | "si" | "no">("cargando");
+  const [corridaId, setCorridaId] = useState<string | null>(null);
+  const [puedeAprobarSrv, setPuedeAprobarSrv] = useState(true);
+  const [yo, setYo] = useState<string | null>(null);
+  const [revisiones, setRevisiones] = useState<Revision[]>([]);
+  const [versiones, setVersiones] = useState<Record<string, { version: number; texto: string; origen: string; created_at: string }[]>>({});
+  const [aprobando, setAprobando] = useState<string | null>(null);
+  const guardadoRef = useRef<string>("");
+  const corridaRef = useRef<string | null>(null);
+  const ocupadoRef = useRef(false);
+
+  const sinPantalla = (e: Estado) => {
+    const { pantalla: _p, ...resto } = e;
+    void _p;
+    return resto;
+  };
+
+  const traerCorrida = useCallback(async (inicial: boolean) => {
+    try {
+      const r = await fetch(`/api/sistemas/corridas?sistema=${sistemaId}`);
+      const d = await r.json();
+      if (!r.ok || d.sinTabla) {
+        if (inicial) setServidor("no");
+        return;
+      }
+      setPuedeAprobarSrv(!!d.puedeAprobar);
+      setYo(d.yo ?? null);
+      setServidor("si");
+      if (d.corrida) {
+        corridaRef.current = d.corrida.id;
+        setCorridaId(d.corrida.id);
+        const remoto = estable(d.corrida.estado ?? {});
+        // Mientras corre o se aprueba un paso no se pisa lo que hay en pantalla.
+        if (remoto !== guardadoRef.current && !ocupadoRef.current) {
+          guardadoRef.current = remoto;
+          setEstado((e) => ({ ...VACIO, ...(d.corrida.estado as Estado), pantalla: e.pantalla }));
+        }
+      }
+    } catch {
+      if (inicial) setServidor("no");
+    }
+  }, [sistemaId]);
+
+  const traerRevisiones = useCallback(async () => {
+    const id = corridaRef.current;
+    if (!id) return;
+    try {
+      const r = await fetch(`/api/sistemas/revisiones?corrida=${id}`);
+      const d = await r.json();
+      if (r.ok) {
+        setRevisiones(d.revisiones ?? []);
+        setVersiones(d.versiones ?? {});
+      }
+    } catch {
+      /* sin conexión */
+    }
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      await traerCorrida(true);
+      await traerRevisiones();
+    }, 0);
+    const cada = setInterval(async () => {
+      if (document.hidden) return;
+      await traerCorrida(false);
+      await traerRevisiones();
+    }, 30000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(cada);
+    };
+  }, [traerCorrida, traerRevisiones]);
+
+  const guardarServidor = useCallback(async (e: Estado) => {
+    const cuerpo = sinPantalla(e);
+    const texto = estable(cuerpo);
+    if (texto === guardadoRef.current) return corridaRef.current;
+    const r = await fetch("/api/sistemas/corridas", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sistema: sistemaId, id: corridaRef.current, estado: cuerpo }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.id) {
+      guardadoRef.current = texto;
+      corridaRef.current = d.id;
+      setCorridaId(d.id);
+      return d.id as string;
+    }
+    return null;
+  }, [sistemaId]);
+
+  useEffect(() => {
+    ocupadoRef.current = !!corriendo || !!aprobando;
+  }, [corriendo, aprobando]);
+
   useEffect(() => {
     localStorage.setItem(clave, JSON.stringify(estado));
     window.dispatchEvent(new Event(EVENTO_CORRIDA));
-  }, [clave, estado]);
+    if (servidor !== "si" || corriendo) return;
+    const t = setTimeout(() => void guardarServidor(estado), 1500);
+    return () => clearTimeout(t);
+  }, [clave, estado, servidor, corriendo, guardarServidor]);
+
+  // Al abrir un aviso de revisión, se abre la corrida.
+  useEffect(() => {
+    if (!base || typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("revision")) {
+      const t = setTimeout(() => setEstado((e) => ({ ...e, pantalla: 3 })), 0);
+      return () => clearTimeout(t);
+    }
+  }, [base]);
 
   // Trae desde el Drive los documentos acordados que todavía no están cargados.
   const cargarBase = async (soloId?: string) => {
@@ -242,7 +371,15 @@ export function CorrerSistema({
     }
   };
 
-  const aprobar = (id: string) =>
+  // Para pasos aprobados antes de que la corrida viviera en la base de datos:
+  // abre sus revisiones y pasa sus hallazgos al Almacén (no duplica nada).
+  const sincronizar = async () => {
+    for (const p of pasos) {
+      if (estado.resultados[p.id]?.aprobado) await aprobar(p.id);
+    }
+  };
+
+  const marcarAprobado = (id: string) =>
     setEstado((e) => {
       const historial = [...(e.historial ?? [])];
       for (let k = historial.length - 1; k >= 0; k--) {
@@ -253,6 +390,34 @@ export function CorrerSistema({
       }
       return { ...e, historial, resultados: { ...e.resultados, [id]: { ...e.resultados[id], aprobado: true } } };
     });
+
+  const aprobar = async (id: string) => {
+    if (servidor !== "si") {
+      marcarAprobado(id);
+      return;
+    }
+    setAprobando(id);
+    setError(null);
+    try {
+      const idCorrida = (await guardarServidor(estado)) ?? corridaRef.current;
+      if (!idCorrida) throw new Error("No se pudo guardar la corrida en la base de datos.");
+      const titulo = pasos.find((p) => p.id === id)?.titulo ?? id;
+      const r = await fetch(`/api/sistemas/corridas/${idCorrida}/aprobar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paso: id, titulo, texto: estado.resultados[id]?.texto ?? "" }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "No se pudo aprobar.");
+      marcarAprobado(id);
+      setEstado((e) => ({ ...e, resultados: { ...e.resultados, [id]: { ...e.resultados[id], aprobado: true, version: d.version } } }));
+      await traerRevisiones();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo aprobar.");
+    } finally {
+      setAprobando(null);
+    }
+  };
 
   const descargar = () => {
     const definido = base?.pasoDefinido ? `# ${base.pasoDefinido.id} · ${base.pasoDefinido.titulo}\n\n${base.pasoDefinido.texto}\n\n` : "";
@@ -268,17 +433,36 @@ export function CorrerSistema({
     URL.revokeObjectURL(url);
   };
 
-  const reiniciar = () => {
+  const reiniciar = async () => {
     if (base) {
       if (!confirm("¿Empezar una corrida nueva? Se conservan los documentos y los pasos fijos ya aprobados.")) return;
-      setEstado((e) => ({
-        insumos: e.insumos,
+      const nuevo: Estado = {
+        insumos: estado.insumos,
         notas: "",
-        historial: e.historial,
+        historial: estado.historial,
+        pantalla: estado.pantalla,
         resultados: Object.fromEntries(
-          Object.entries(e.resultados).filter(([id, r]) => base.pasosFijos[id] && r.aprobado),
+          Object.entries(estado.resultados).filter(([id, r]) => base.pasosFijos[id] && r.aprobado),
         ),
-      }));
+      };
+      if (servidor === "si") {
+        const r = await fetch("/api/sistemas/corridas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sistema: sistemaId, estado: sinPantalla(nuevo) }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          setError(d.error || "No se pudo empezar una corrida nueva.");
+          return;
+        }
+        corridaRef.current = d.id;
+        setCorridaId(d.id);
+        guardadoRef.current = estable(sinPantalla(nuevo));
+        setRevisiones([]);
+        setVersiones({});
+      }
+      setEstado(nuevo);
       return;
     }
     if (confirm("¿Borrar los documentos y resultados de esta corrida en este navegador?")) setEstado(VACIO);
@@ -509,6 +693,32 @@ export function CorrerSistema({
       {ver(3) && (
       <div className="flex flex-col gap-3">
         <p className="text-sm font-medium text-foreground">{base ? "Corrida de pasos" : "2. Pasos"}</p>
+        {servidor === "no" && (
+          <p className="text-xs text-[#8a6d00]">
+            Esta corrida se guarda solo en este navegador hasta que se corra el SQL 12 en Supabase.
+          </p>
+        )}
+        <TusRevisiones
+          revisiones={revisiones}
+          yo={yo}
+          versiones={versiones}
+          titulos={Object.fromEntries(pasos.map((p) => [p.id, p.titulo]))}
+          onCambio={async () => {
+            await traerRevisiones();
+            await traerCorrida(false);
+          }}
+        />
+        {base && servidor === "si" && <RevisorasConfig sistemaId={sistemaId} />}
+        {servidor === "si" && puedeAprobarSrv && pasos.some((p) => estado.resultados[p.id]?.aprobado) && (
+          <button
+            type="button"
+            className="self-start text-xs underline text-foreground-muted disabled:opacity-40"
+            disabled={!!aprobando || !!corriendo}
+            onClick={() => void sincronizar()}
+          >
+            {aprobando ? "Enviando…" : "Enviar a revisión y al Almacén los pasos ya aprobados"}
+          </button>
+        )}
         {base && (
           <details>
             <summary className="cursor-pointer text-xs text-foreground-muted">Comentarios o decisiones para esta corrida (opcional)</summary>
@@ -561,8 +771,14 @@ export function CorrerSistema({
                   </button>
                   )}
                   {r?.texto && !r.aprobado && corriendo !== p.id && (
-                    <button type="button" className={primario} onClick={() => aprobar(p.id)}>
-                      Aprobar
+                    <button
+                      type="button"
+                      className={primario}
+                      disabled={!!aprobando || (servidor === "si" && !puedeAprobarSrv)}
+                      title={servidor === "si" && !puedeAprobarSrv ? "Lo aprueba Mónica, como dueña del sistema" : undefined}
+                      onClick={() => void aprobar(p.id)}
+                    >
+                      {aprobando === p.id ? "Aprobando…" : "Aprobar"}
                     </button>
                   )}
                 </div>
@@ -570,12 +786,15 @@ export function CorrerSistema({
               {!anterior && <p className="text-xs text-foreground-muted">Se habilita al aprobar el paso anterior.</p>}
               {r?.texto && (
                 <details open={!r.aprobado}>
-                  <summary className="cursor-pointer text-xs text-foreground-muted">Ver resultado</summary>
+                  <summary className="cursor-pointer text-xs text-foreground-muted">
+                    Ver resultado{r.version && r.version > 1 ? ` · v${r.version}` : ""}
+                  </summary>
                   <div className="mt-2 overflow-x-auto">
                     <Markdown texto={r.texto} />
                   </div>
                 </details>
               )}
+              <RevisionesPaso revisiones={revisiones.filter((x) => x.paso === p.id)} />
             </div>
           );
         })}
@@ -601,6 +820,10 @@ export function CorrerSistema({
         </details>
       )}
 
+      {!base && servidor === "si" && corridaId && Object.values(estado.resultados).some((r) => r.aprobado) && (
+        <AlmacenCorrida sistemaId={sistemaId} corridaId={corridaId} />
+      )}
+
       {base && pantalla === 3 && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className={boton} onClick={() => irA(2)}>
@@ -622,6 +845,7 @@ export function CorrerSistema({
         <div className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold tracking-tight text-foreground">Resultado {nombre ? nombre.split("·")[0].trim() : ""}</h2>
           {salida && <p className="text-sm text-foreground-muted">{salida}</p>}
+          {resultadoListo && <AlmacenCorrida sistemaId={sistemaId} corridaId={corridaId} />}
           {!resultadoListo ? (
             <p className="text-sm text-foreground-muted">Se habilita al correr el paso {ultimo?.id}.</p>
           ) : (
@@ -632,7 +856,7 @@ export function CorrerSistema({
                     ? "Resumen de la situación y compuerta 2"
                     : p.id === "1.6"
                       ? "Nota por área, acción y preguntas detonadoras para el Sistema 3"
-                      : "Tabla maestra y hallazgos para el almacén de viabilidad"}
+                      : "Tabla maestra"}
                   <span className="ml-2 text-xs font-normal text-foreground-muted">
                     paso {p.id}
                     {estado.resultados[p.id]?.aprobado ? " · aprobado" : " · falta aprobar"}
@@ -657,7 +881,7 @@ export function CorrerSistema({
         <button type="button" className={boton} onClick={descargar} disabled={!Object.keys(estado.resultados).length}>
           Descargar resultado (.md)
         </button>
-        <button type="button" className={boton} onClick={reiniciar}>
+        <button type="button" className={boton} onClick={() => void reiniciar()}>
           Nueva corrida
         </button>
       </div>

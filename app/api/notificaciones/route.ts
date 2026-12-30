@@ -20,7 +20,9 @@ export async function GET() {
       .eq("usuario_id", sesion.user.id)
       .order("created_at", { ascending: false })
       .limit(30);
-  let { data, error } = await consulta("id, documento_id, corrida_id, vista, tipo, mensaje, leida, created_at");
+  let { data, error } = await consulta("id, documento_id, corrida_id, enlace, vista, tipo, mensaje, leida, created_at");
+  // Sin el SQL 12 todavía no existe enlace.
+  if (error) ({ data, error } = await consulta("id, documento_id, corrida_id, vista, tipo, mensaje, leida, created_at"));
   // Sin el SQL 08 todavía no existe corrida_id: se leen los avisos de siempre.
   if (error) ({ data, error } = await consulta("id, documento_id, vista, tipo, mensaje, leida, created_at"));
   if (error) {

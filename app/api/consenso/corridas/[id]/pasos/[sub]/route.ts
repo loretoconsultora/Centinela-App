@@ -5,6 +5,9 @@ import { asegurarPaso10, cargarCorrida, marcarSiguientesDesactualizados } from "
 import { PASOS_POR_ID, esSubpaso } from "@/lib/consenso/pasos";
 import { leerRevision, pendientesDeRevision } from "@/lib/consenso/revision";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { guardarHallazgos } from "@/lib/sistemas/servidor";
+
+export const maxDuration = 300;
 
 // Edita el resultado o las notas de un paso, lo aprueba o lo reabre.
 // Cuerpo: { resultado?: string, notas?: string, accion?: "aprobar" | "reabrir" }
@@ -116,6 +119,19 @@ export async function PATCH(
     await asegurarPaso10(admin, id);
     const base = await cargarCorrida(admin, id);
     if (base) await avisarBorradorListo(admin, base.corrida, base.corrida.revisores ?? [], ctx.sesion.user.id);
+  }
+  // Anexo aprobado: los requerimientos no curriculares pasan al Almacén de Viabilidad.
+  if (sub === "9B" && recienAprobado) {
+    const texto = (typeof cambios.resultado === "string" ? cambios.resultado : paso.resultado) as string | null;
+    if (texto) {
+      await guardarHallazgos(admin, {
+        sistema: "s3",
+        origen: "Paso 9B · requerimientos no curriculares",
+        corridaRef: id,
+        texto,
+        usuario: ctx.sesion.user.id,
+      });
+    }
   }
   // Versión corregida aprobada: la corrida queda completa.
   if (sub === "11" && recienAprobado) {

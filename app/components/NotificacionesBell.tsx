@@ -67,6 +67,11 @@ export function NotificacionesBell({
   function abrir(n: NotificacionItem) {
     setAbierto(false);
     if (!n.leida) marcar(n.id);
+    // Avisos de Sistemas y del Almacén: llevan a su página.
+    if (n.enlace && n.enlace.startsWith("/")) {
+      router.push(n.enlace);
+      return;
+    }
     // Aviso de una corrida completada: se abre la conclusión en Consenso y Diálogo.
     if (n.tipo === "consenso_completada" || n.tipo === "consenso_borrador") {
       router.push(n.corrida_id ? `/consenso-dialogo/${n.corrida_id}` : "/consenso-dialogo");

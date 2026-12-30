@@ -39,7 +39,17 @@ export interface NotificacionItem {
   /** Solo para avisos de Consenso y Diálogo. */
   corrida_id?: string | null;
   vista: "autora" | "revisora_nucleo";
-  tipo: "bloqueado" | "aprobado_con_observaciones" | "comentario" | "alerta_bloqueados" | "consenso_completada" | "consenso_borrador";
+  tipo:
+    | "bloqueado"
+    | "aprobado_con_observaciones"
+    | "comentario"
+    | "alerta_bloqueados"
+    | "consenso_completada"
+    | "consenso_borrador"
+    | "sistema_revision"
+    | "almacen_asignado";
+  /** Para avisos de Sistemas y del Almacén: a dónde lleva. */
+  enlace?: string | null;
   mensaje: string;
   leida: boolean;
   created_at: string;

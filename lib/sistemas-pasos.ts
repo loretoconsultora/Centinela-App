@@ -95,7 +95,7 @@ Tabla: Caso | Variable | Cita textual | Página | Presencia (0-3) | Orientación
       id: "2.6",
       titulo: "Justificación del currículo nuevo",
       prompt: `Propósito de S2*: justificar por qué hace falta un currículo nuevo y aportar insumos para el alcance, los propósitos, los fines y los principios. No definas el modelo pedagógico (eso es del Sistema 5).
-Redacta el documento de justificación en párrafos, con la fuente al lado de cada afirmación. Después: lista de elementos diferenciadores y lista de elementos similares (Elemento | Frente a qué caso | Evidencia). Cierra con la compuerta 2: Criterio | Cumple | Falla | Dónde, y la lista de pendientes (incluye México e Italia).`,
+Redacta el documento de justificación en párrafos, con la fuente al lado de cada afirmación. Después: lista de elementos diferenciadores y lista de elementos similares (Elemento | Frente a qué caso | Evidencia). Cierra con la compuerta 2: Criterio | Cumple | Falla | Dónde, y la lista de pendientes (incluye México e Italia). Al final, la tabla «Almacén de viabilidad» con lo que apareció en el análisis y no es curricular: Hallazgo | Fuente | Por qué no es curricular.`,
     },
   ],
 };
